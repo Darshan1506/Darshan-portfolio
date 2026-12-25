@@ -1,0 +1,62 @@
+.sea {
+  position: relative;
+  margin-top: clamp(20px, 4vw, 36px);
+}
+
+/* Full-bleed: as wide as the viewport, centred on the column. */
+.view {
+  display: block;
+  width: 100vw;
+  height: clamp(270px, 33vw, 430px);
+  margin-left: calc(50% - 50vw);
+  -webkit-mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000);
+  mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000);
+  animation: show 1.4s ease-out both;
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The engine keeps the sun or moon above this thumb: keep its 13px size in
+   step with the engine's thumb constant. */
+.hour {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: -14px 0 0;
+  position: relative;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat;
+  cursor: grab;
+}
+.hour::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 5px var(--bg);
+  transition: opacity 0.4s;
+}
+.hour::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 5px var(--bg);
+  transition: opacity 0.4s;
+}
+
+/* The server can't know Mumbai time, so the thumb waits for the client. */
+.sea:not([data-ready]) .hour::-webkit-slider-thumb {
+  opacity: 0;
+}
+.sea:not([data-ready]) .hour::-moz-range-thumb {
+  opacity: 0;
+}
