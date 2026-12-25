@@ -72,6 +72,9 @@ Lasting rules for this repository, taken from `docs/BRIEF.md`. The brief is the 
 - No sideways scroll at 360px. Check 360, 390, 720 and 1200.
 - Metadata, canonical URL, share image, sitemap, robots, Person structured data.
 - Security headers, including a Content-Security-Policy that allows the theme script by hash. No `unsafe-inline` for scripts.
+  - How it works: `npm run build` runs `next build`, then `scripts/add-csp.mjs` hashes every inline script in each prerendered page into a `<meta>` policy (`scripts/csp.mjs`). The other headers, and `frame-ancestors`, are in `next.config.ts`. A plain `next build` gives pages without the policy.
+  - Inline styles, `style` attributes, inline event handlers and `javascript:` links fail the build. Use CSS classes and React event props.
+  - Don't set `adapterPath`: it moves the files Vercel's build step reads, and the build fails (checked with `vercel build`).
 - Fonts through `next/font`.
 
 ### Tests and checks
