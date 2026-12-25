@@ -20,6 +20,7 @@ export function SeaLink() {
   const sliderRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const nowRef = useRef<HTMLButtonElement>(null);
+  const hintRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SeaLinkScene | null>(null);
   const liveRef = useRef(true);
@@ -50,6 +51,7 @@ export function SeaLink() {
       sceneRef.current = mount(canvas, {
         hour: mumbaiHour(),
         track: sliderRef.current,
+        onFirstUse: () => hintRef.current?.classList.add(styles.used ?? ""),
       });
     } catch {
       root.setAttribute("data-failed", "");
@@ -68,11 +70,15 @@ export function SeaLink() {
 
   return (
     <div ref={rootRef} className={styles.sea}>
+      {/* biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: the approved design's role; the canvas handles its own keys. */}
       <canvas
         ref={canvasRef}
         className={styles.view}
-        role="img"
-        aria-label="The Bandra-Worli Sea Link seen from the water, with the Mumbai skyline behind it"
+        // Focusable, so the arrow keys can sail the boat. "application" tells
+        // screen readers to pass the arrow keys through to it.
+        tabIndex={0}
+        role="application"
+        aria-label="The Bandra-Worli Sea Link seen from the water. Use the arrow keys to sail the fishing boat."
       />
       <div className={`${styles.view} ${styles.still}`} aria-hidden="true" />
       <noscript>
@@ -96,8 +102,13 @@ export function SeaLink() {
           show(Number(event.currentTarget.value));
         }}
       />
-      <div className="-mt-2 flex min-h-11 items-center justify-between text-[14px] text-mute tabular-nums">
+      <div
+        className={`${styles.clock} -mt-2 flex min-h-11 items-center justify-between text-[14px] text-mute tabular-nums`}
+      >
         <span ref={timeRef}>Mumbai</span>
+        <span ref={hintRef} className={styles.hint}>
+          Tap the water to sail, touch the cables to play
+        </span>
         <button
           ref={nowRef}
           type="button"

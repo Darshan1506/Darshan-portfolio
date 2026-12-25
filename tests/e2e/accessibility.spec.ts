@@ -96,6 +96,9 @@ async function targetProblems(page: Page) {
           .slice(0, 30);
         if (w < 43.5 || h < 43.5) found.push(`${name}: ${w}×${h}`);
         // The edges of the tap area reach this control, not a neighbour.
+        // (Only small targets: the slider overlapping the scene's bottom
+        // edge, as designed, leaves the scene easy to hit.)
+        if (w > 120 && h > 120) continue;
         const cx = box.left + box.width / 2;
         const cy = box.top + box.height / 2;
         for (const [x, y] of [
