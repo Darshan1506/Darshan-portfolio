@@ -57,3 +57,16 @@ test("unknown pages are a 404 with a way home", async ({ page }) => {
     );
   }
 });
+
+test("the footer links to the writing", async ({ page }) => {
+  await page.goto("/");
+  const link = page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Writing", exact: true });
+  await expect(link).toHaveAttribute("href", "/writing");
+  await link.click();
+  await expect(page).toHaveURL(/\/writing$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Writing" }),
+  ).toBeVisible();
+});

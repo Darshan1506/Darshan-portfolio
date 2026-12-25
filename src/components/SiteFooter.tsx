@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { site } from "@/content/site";
 import { CopyEmail } from "@/features/contact/CopyEmail";
 
-/** Email, copy button and social links: the end of every page. */
+/** Email, copy button, writing and social links: the end of every page. */
 export function SiteFooter() {
   const { owner } = site;
   return (
@@ -16,6 +17,9 @@ export function SiteFooter() {
         {owner.email}
       </a>
       <CopyEmail email={owner.email} />
+      <Link href="/writing" className="hit inline-flex min-h-11 items-center">
+        Writing
+      </Link>
       {site.links.map((link) => (
         <a
           key={link.href}
