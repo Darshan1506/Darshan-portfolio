@@ -66,6 +66,40 @@ test.describe("time slider", () => {
     await expect(backToNow).toBeHidden();
   });
 
+  test("Back to now from the keyboard leaves focus on the slider", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(mumbaiInstant(12));
+    await page.goto("/");
+    const slider = page.getByRole("slider", { name: /Time of day in Mumbai/ });
+    await slider.fill("20");
+    const backToNow = page.getByRole("button", { name: "Back to now" });
+    await backToNow.focus();
+    await page.keyboard.press("Enter");
+    await expect(backToNow).toBeHidden();
+    await expect(slider).toBeFocused();
+  });
+
+  test("the hint doesn't move when the clock appears", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.addInitScript(() => {
+      const w = window as unknown as { shifts: number };
+      w.shifts = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          w.shifts += (entry as unknown as { value: number }).value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.goto("/");
+    await page.waitForSelector("[data-ready]");
+    await page.waitForTimeout(300);
+    const shifts = await page.evaluate(
+      () => (window as unknown as { shifts: number }).shifts,
+    );
+    expect(shifts).toBe(0);
+  });
+
   test("the clock keeps up with Mumbai time while live", async ({ page }) => {
     await page.clock.install({ time: mumbaiInstant(18) });
     await page.goto("/");

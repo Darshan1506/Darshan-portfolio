@@ -14,6 +14,11 @@ describe("parseMeta", () => {
     ["a blank summary", { ...good, summary: "  " }, /metadata\.summary/],
     ["a date in another format", { ...good, date: "26/12/2026" }, /YYYY-MM-DD/],
     ["an impossible date", { ...good, date: "2026-13-40" }, /real date/],
+    [
+      "a day the month doesn't have",
+      { ...good, date: "2026-02-30" },
+      /real date/,
+    ],
   ])("names the file and the problem for %s", (_, value, message) => {
     expect(() => parseMeta("post", value)).toThrow(message);
     expect(() => parseMeta("post", value)).toThrow(

@@ -172,6 +172,10 @@ test("shows a still image when the canvas can't draw", async ({ page }) => {
   await page.clock.setFixedTime(mumbaiInstant(22));
   await page.goto("/");
   await expect(page.locator("[data-failed]")).toHaveCount(1);
+  // Nothing to sail: the canvas leaves the tab order and the hint goes.
+  await expect(page.locator("canvas")).toHaveAttribute("tabindex", "-1");
+  await expect(page.getByRole("application")).toHaveCount(0);
+  await expect(page.getByText("Tap the water to sail")).toBeHidden();
 
   const still = page.locator("[data-failed] > div[aria-hidden]").first();
   await expect(still).toBeVisible();

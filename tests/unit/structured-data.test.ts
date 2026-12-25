@@ -5,17 +5,29 @@ import { personJsonLd } from "@/lib/structured-data";
 
 describe("personJsonLd", () => {
   it("describes the owner from site.ts", () => {
-    const person = personJsonLd(site, "https://me.dev/");
+    // Test values only, standing in for the owner's real details.
+    const filled = {
+      ...site,
+      owner: { ...site.owner, email: "someone@test.dev" },
+      links: [{ label: "GitHub", href: "https://github.com/someone" }],
+    };
+    const person = personJsonLd(filled, "https://me.dev/");
     expect(person).toMatchObject({
       "@context": "https://schema.org",
       "@type": "Person",
       name: site.owner.name,
       url: "https://me.dev/",
-      email: `mailto:${site.owner.email}`,
+      email: "mailto:someone@test.dev",
       jobTitle: site.jobs[0]?.role,
       worksFor: { "@type": "Organization", name: site.jobs[0]?.company.label },
-      sameAs: site.links.map((link) => link.href),
+      sameAs: ["https://github.com/someone"],
     });
+  });
+
+  it("leaves out the placeholder email and links", () => {
+    const person = personJsonLd(site, "https://me.dev/");
+    expect(person).not.toHaveProperty("email");
+    expect(person.sameAs).toEqual([]);
   });
 
   it("leaves out the job when there is none", () => {

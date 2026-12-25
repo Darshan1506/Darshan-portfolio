@@ -67,9 +67,16 @@ test("the home page describes its owner as a Person", async ({ page }) => {
     "@type": "Person",
     name: site.owner.name,
     url: `${origin}/`,
-    email: `mailto:${site.owner.email}`,
-    sameAs: site.links.map((link) => link.href),
   });
+  // The placeholder email and site-root links are left out until real.
+  expect(data).not.toHaveProperty("email");
+  expect(data.sameAs).toEqual([]);
+});
+
+test("the 404 page has its own title", async ({ page }) => {
+  const response = await page.goto("/no-such-page");
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle(/^Page not found/);
 });
 
 test("robots.txt allows everything and points to the sitemap", async ({

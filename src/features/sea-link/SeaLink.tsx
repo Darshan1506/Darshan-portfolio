@@ -55,6 +55,10 @@ export function SeaLink() {
       });
     } catch {
       root.setAttribute("data-failed", "");
+      // A still image shows instead: nothing to focus, sail or tap.
+      canvas.tabIndex = -1;
+      canvas.setAttribute("aria-hidden", "true");
+      hintRef.current?.setAttribute("hidden", "");
     }
     goLive();
     root.setAttribute("data-ready", "");
@@ -105,7 +109,16 @@ export function SeaLink() {
       <div
         className={`${styles.clock} -mt-2 flex min-h-11 items-center justify-between text-[14px] text-mute tabular-nums`}
       >
-        <span ref={timeRef}>Mumbai</span>
+        {/* The clock is written after mount; the hidden sizer reserves its
+            width so the hint beside it doesn't jump. */}
+        <span className="grid">
+          <span className="invisible col-start-1 row-start-1">
+            Mumbai, 00:00
+          </span>
+          <span ref={timeRef} className="col-start-1 row-start-1">
+            Mumbai
+          </span>
+        </span>
         <span ref={hintRef} className={styles.hint}>
           Tap the water to sail, touch the cables to play
         </span>
@@ -115,7 +128,11 @@ export function SeaLink() {
           // Above the slider, which overlaps this row by 8px: the whole
           // button stays tappable.
           className="invisible relative p-0 underline underline-offset-4"
-          onClick={goLive}
+          onClick={() => {
+            goLive();
+            // The button hides itself: keep keyboard focus on the slider.
+            sliderRef.current?.focus();
+          }}
         >
           Back to now
         </button>

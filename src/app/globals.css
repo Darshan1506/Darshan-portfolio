@@ -68,6 +68,12 @@
   * {
     min-width: 0;
   }
+  /* Clip on the root too: body's overflow passes to the viewport, so the
+     full-bleed scene (100vw, which counts a classic scrollbar) would
+     otherwise scroll the page sideways on Windows. */
+  html {
+    overflow-x: clip;
+  }
   body {
     margin: 0;
     background: var(--bg);

@@ -40,7 +40,13 @@ export function parseMeta(slug: string, value: unknown): PostMeta {
     }
   }
   const date = meta.date as string;
-  if (!DATE.test(date) || Number.isNaN(Date.parse(date))) {
+  // Round-trip it: Date.parse("2026-02-30") quietly rolls over to March.
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (
+    !DATE.test(date) ||
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
     fail(`metadata.date must be a real date written YYYY-MM-DD, not "${date}"`);
   }
   return {
