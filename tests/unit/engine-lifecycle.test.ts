@@ -226,6 +226,18 @@ describe("animation", () => {
     expect(env.frames.size).toBe(0);
   });
 
+  it("ignores a resize that changes nothing, such as the observer's first call", () => {
+    const canvas = env.canvas();
+    mount(canvas, options);
+    const before = env.drawn();
+    for (const observer of env.observers) observer.callback([]);
+    expect(env.drawn()).toBe(before);
+
+    Object.assign(canvas, { clientWidth: 640 });
+    for (const observer of env.observers) observer.callback([]);
+    expect(env.drawn()).toBe(before + 1);
+  });
+
   it("redraws only when the hour actually changes", () => {
     const scene = mount(env.canvas(), options);
     const before = env.drawn();

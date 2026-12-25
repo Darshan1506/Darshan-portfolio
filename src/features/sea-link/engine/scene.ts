@@ -22,6 +22,12 @@ export type Scene = {
   view: View | null;
   look: Look;
   orb: Point;
+  /**
+   * Size, slider position and hour of the last full redraw, so a resize
+   * callback that changes none of them (such as the observer's first) draws
+   * nothing.
+   */
+  painted: string;
   /** Animation time in seconds. */
   time: number;
   /** True when the caller fixed the animation time. */

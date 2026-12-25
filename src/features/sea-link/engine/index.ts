@@ -79,6 +79,7 @@ export function mount(
     view: null,
     look: lookAt(clampHour(options.hour)),
     orb: [0, 0],
+    painted: "",
     time: options.time ?? 0,
     fixedTime: options.time !== undefined,
     loop: {
@@ -112,10 +113,14 @@ export function mount(
       canvas.width = W;
       canvas.height = H;
     }
+    const where = track();
+    const painted = `${W}x${H} ${where.left},${where.width} ${scene.hour}`;
+    if (painted === scene.painted) return;
+    scene.painted = painted;
     const view = createView(canvas.width, canvas.height, D);
     scene.view = view;
     scene.look = lookAt(scene.hour);
-    scene.orb = orbPosition(scene.hour, view, track());
+    scene.orb = orbPosition(scene.hour, view, where);
     paintStatic(scene, view);
     paintFrame(scene, view, scene.time);
   };
