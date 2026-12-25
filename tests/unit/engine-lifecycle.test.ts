@@ -18,7 +18,55 @@ function createEnvironment() {
   const observers = new Set<FakeObserver>();
   const documentListeners = new Set<() => void>();
   const motionListeners = new Set<Listener>();
+  /** Listeners on the canvas and the window, by event type. */
+  const inputListeners = new Map<string, Set<(event: unknown) => void>>();
+  const audio: FakeAudio[] = [];
   let drawn = 0;
+
+  class FakeAudio {
+    closed = false;
+    notes = 0;
+    currentTime = 0;
+    destination = {};
+    constructor() {
+      audio.push(this);
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      this.closed = true;
+      return Promise.resolve();
+    }
+    createOscillator() {
+      this.notes++;
+      return {
+        type: "",
+        frequency: { value: 0 },
+        connect: (node: unknown) => node,
+        start() {},
+        stop() {},
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect: (node: unknown) => node,
+      };
+    }
+  }
+
+  const listen = (type: string, fn: (event: unknown) => void) => {
+    const set = inputListeners.get(type) ?? new Set();
+    set.add(fn);
+    inputListeners.set(type, set);
+  };
+  const unlisten = (type: string, fn: (event: unknown) => void) =>
+    inputListeners.get(type)?.delete(fn);
 
   class FakeObserver {
     observed = new Set<unknown>();
@@ -59,7 +107,15 @@ function createEnvironment() {
       clientWidth: 800,
       clientHeight: 300,
       getContext: () => (supported ? context() : null),
-      getBoundingClientRect: () => ({ left: 0, width: 800 }),
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 300,
+      }),
+      addEventListener: listen,
+      removeEventListener: unlisten,
+      toggleAttribute() {},
     }) as unknown as HTMLCanvasElement;
 
   const fakeDocument = {
@@ -77,6 +133,9 @@ function createEnvironment() {
     return nextFrame++;
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  vi.stubGlobal("addEventListener", listen);
+  vi.stubGlobal("removeEventListener", unlisten);
+  vi.stubGlobal("AudioContext", FakeAudio);
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   vi.stubGlobal("matchMedia", () => ({
@@ -93,13 +152,23 @@ function createEnvironment() {
     observers,
     documentListeners,
     motionListeners,
+    audio,
     drawn: () => drawn,
+    /** Sends an event to the canvas's or window's listeners. */
+    fire(type: string, event: object = {}) {
+      for (const fn of inputListeners.get(type) ?? []) {
+        fn({ preventDefault() {}, ...event });
+      }
+    },
+    inputListeners: () =>
+      [...inputListeners.values()].reduce((n, set) => n + set.size, 0),
     /** Everything the engine is still holding on to. */
     held: () =>
       frames.size +
       observers.size +
       documentListeners.size +
-      motionListeners.size,
+      motionListeners.size +
+      [...inputListeners.values()].reduce((n, set) => n + set.size, 0),
     /** Runs pending animation frames at a timestamp. */
     tick(ms: number) {
       const pending = [...frames.values()];
@@ -245,5 +314,106 @@ describe("animation", () => {
     expect(env.drawn()).toBe(before);
     scene.setHour(12.5);
     expect(env.drawn()).toBe(before + 1);
+  });
+});
+
+/** A point on the near cables of an 800 × 300 canvas, from the engine's own geometry. */
+async function cablePoint() {
+  const { cableEnds } = await import("@/features/sea-link/engine/cables");
+  const { createView } = await import("@/features/sea-link/engine/projection");
+  const [a, b] = cableEnds(createView(800, 300, 1), { s: 1, i: 20 });
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+}
+
+describe("interaction", () => {
+  const calm = { ...options, reducedMotion: true };
+  /** A point on the water, in CSS px (the horizon is 70% down). */
+  const water = { x: 600, y: 270 };
+
+  it("listens for pointer and keys, and stops listening on destroy", () => {
+    const scene = mount(env.canvas(), options);
+    expect(env.inputListeners()).toBe(7);
+    scene.destroy();
+    expect(env.inputListeners()).toBe(0);
+  });
+
+  it("with reduced motion, animates only after a tap, then stops again", () => {
+    const scene = mount(env.canvas(), calm);
+    expect(env.frames.size).toBe(0);
+    expect(scene.setGoal(water.x, water.y)).toBe(true);
+    expect(env.frames.size).toBe(1);
+    let ms = 1000;
+    for (; ms < 120_000 && env.frames.size; ms += 16) env.tick(ms);
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("runs at the full frame rate while the boat moves", () => {
+    const scene = mount(env.canvas(), calm);
+    scene.setGoal(water.x, water.y);
+    const start = env.drawn();
+    for (let ms = 1000; ms <= 2000; ms += 1000 / 60) env.tick(ms);
+    expect(env.drawn() - start).toBeGreaterThan(50);
+  });
+
+  it("does not sail for a tap on the sky", () => {
+    const scene = mount(env.canvas(), calm);
+    expect(scene.setGoal(400, 40)).toBe(false);
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("steers while an arrow key is held", () => {
+    const scene = mount(env.canvas(), calm);
+    scene.setKeys(["ArrowRight", "KeyA"]);
+    expect(env.frames.size).toBe(1);
+    env.tick(1000);
+    expect(env.frames.size).toBe(1);
+    scene.setKeys([]);
+    for (let ms = 1016; ms < 120_000 && env.frames.size; ms += 16) env.tick(ms);
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("takes arrow keys from the canvas, and calls onFirstUse once", () => {
+    const onFirstUse = vi.fn();
+    mount(env.canvas(), { ...calm, onFirstUse });
+    env.fire("keydown", { key: "Tab" });
+    expect(onFirstUse).not.toHaveBeenCalled();
+    env.fire("keydown", { key: "ArrowUp" });
+    env.fire("keyup", { key: "ArrowUp" });
+    env.fire("pointerdown", { clientX: water.x, clientY: water.y });
+    expect(onFirstUse).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes no sound until a cable is touched, and closes it on destroy", async () => {
+    const point = await cablePoint();
+    const scene = mount(env.canvas(), calm);
+    scene.setGoal(water.x, water.y);
+    env.fire("pointerdown", { clientX: water.x, clientY: water.y });
+    expect(env.audio).toHaveLength(0);
+
+    expect(scene.pluck(point.x, point.y)).toBe(true);
+    expect(env.audio).toHaveLength(1);
+    expect(env.audio[0]?.notes).toBe(3);
+    scene.pluck(point.x, point.y);
+    expect(env.audio).toHaveLength(1);
+
+    scene.destroy();
+    expect(env.audio[0]?.closed).toBe(true);
+  });
+
+  it("plucks each cable once per drag", async () => {
+    const point = await cablePoint();
+    mount(env.canvas(), calm);
+    env.fire("pointerdown", { clientX: point.x, clientY: point.y });
+    env.fire("pointermove", { clientX: point.x, clientY: point.y + 1 });
+    expect(env.audio[0]?.notes).toBe(3);
+    env.fire("pointerup");
+    env.fire("pointerdown", { clientX: point.x, clientY: point.y });
+    expect(env.audio[0]?.notes).toBe(6);
+  });
+
+  it("ignores a pluck away from the cables", () => {
+    const scene = mount(env.canvas(), calm);
+    expect(scene.pluck(5, 5)).toBe(false);
+    expect(env.audio).toHaveLength(0);
   });
 });

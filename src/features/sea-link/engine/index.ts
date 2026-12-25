@@ -4,12 +4,29 @@
  *   const scene = mount(canvas, { hour: 18.1, track: slider });
  *   scene.setHour(7);
  *   scene.destroy();
+ *
+ * The scene handles its own pointer and keyboard input: tap or drag on the
+ * water to sail the boat, touch the near cables to pluck them, arrow keys to
+ * steer when the canvas has focus. setGoal, pluck and setKeys do the same
+ * from code.
  */
+import {
+  anyKey,
+  goalAt,
+  isMoving,
+  keysFrom,
+  startingBoat,
+  stepBoat,
+  stepWake,
+} from "./boat";
+import { addPluck, agePlucks, type CableId, cableAt, playNote } from "./cables";
 import { paintFrame } from "./frame";
 import { paintStatic } from "./layers";
 import { lookAt } from "./palette";
-import { createView } from "./projection";
+import { createView, type View } from "./projection";
+import { addRing, ageRings } from "./ripples";
 import type { Scene } from "./scene";
+import { distanceAt, isWater } from "./sea";
 import { orbPosition, type Track } from "./sky";
 import { createWorld } from "./world";
 
@@ -28,10 +45,21 @@ export type MountOptions = {
   seed?: number;
   /** Cap on device pixels per CSS pixel. Default 2. */
   maxPixelRatio?: number;
+  /** Called once, the first time the visitor sails or plucks. */
+  onFirstUse?: () => void;
 };
 
 export type SeaLinkScene = {
   setHour(hour: number): void;
+  /**
+   * Sails the boat towards a point on the canvas, in CSS pixels from its
+   * top left. Returns false, and does nothing, if the point is not on the water.
+   */
+  setGoal(x: number, y: number): boolean;
+  /** Plucks the cable nearest a point on the canvas (CSS pixels), if one is within reach. */
+  pluck(x: number, y: number): boolean;
+  /** The arrow keys held down, by KeyboardEvent.key: the boat steers by them. */
+  setKeys(keys: Iterable<string>): void;
   resize(): void;
   destroy(): void;
 };
@@ -44,10 +72,14 @@ export class CanvasUnsupportedError extends Error {
   }
 }
 
-/** About 25 frames per second. */
+/** About 25 frames per second at rest... */
 const FRAME_MS = 40;
+/** ...and the full frame rate while something moves. */
+const BUSY_FRAME_MS = 15;
 /** Longest time step per frame, so the scene doesn't jump after a pause. */
-const MAX_STEP = 0.1;
+const MAX_STEP = 0.06;
+
+const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 export function mount(
   canvas: HTMLCanvasElement,
@@ -56,9 +88,13 @@ export function mount(
   const out = canvas.getContext("2d");
   const still = document.createElement("canvas");
   const mirror = document.createElement("canvas");
+  const span = document.createElement("canvas");
   const stillCtx = still.getContext("2d");
   const mirrorCtx = mirror.getContext("2d");
-  if (!out || !stillCtx || !mirrorCtx) throw new CanvasUnsupportedError();
+  const spanCtx = span.getContext("2d");
+  if (!out || !stillCtx || !mirrorCtx || !spanCtx) {
+    throw new CanvasUnsupportedError();
+  }
 
   const motionQuery =
     options.reducedMotion === undefined
@@ -72,6 +108,8 @@ export function mount(
     stillCtx,
     mirror,
     mirrorCtx,
+    span,
+    spanCtx,
     world: createWorld(options.seed),
     track: options.track ?? null,
     maxPixelRatio: options.maxPixelRatio ?? 2,
@@ -82,6 +120,14 @@ export function mount(
     painted: "",
     time: options.time ?? 0,
     fixedTime: options.time !== undefined,
+    boat: null,
+    wake: [],
+    rings: [],
+    plucks: [],
+    heldKeys: new Set(),
+    audio: null,
+    pointer: { held: null, lastCable: "" },
+    onFirstUse: options.onFirstUse ?? null,
     loop: {
       frame: 0,
       last: 0,
@@ -98,6 +144,31 @@ export function mount(
     const t = scene.track.getBoundingClientRect();
     const c = canvas.getBoundingClientRect();
     return { left: t.left - c.left, width: t.width };
+  };
+
+  /** Water, cars and the clock move unless motion is unwelcome or time is fixed. */
+  const worldMoves = () => !scene.fixedTime && !scene.loop.reducedMotion;
+
+  /** The boat, its wake, ripples or a cable are still moving. */
+  const busy = () =>
+    (scene.boat !== null && isMoving(scene.boat, scene.wake)) ||
+    scene.rings.length > 0 ||
+    scene.plucks.length > 0;
+
+  const keysHeld = () => anyKey(keysFrom(scene.heldKeys));
+
+  /** Moves the boat, wake, ripples and plucked cables on by dt seconds. */
+  const sail = (view: View, dt: number) => {
+    const boat = stepBoat(
+      scene.boat ?? startingBoat(view),
+      keysFrom(scene.heldKeys),
+      dt,
+      view,
+    );
+    scene.boat = boat;
+    scene.wake = stepWake(scene.wake, boat, dt);
+    scene.rings = ageRings(scene.rings, dt);
+    scene.plucks = agePlucks(scene.plucks, dt);
   };
 
   /** Sizes the canvas, then redraws the static layers and one frame. */
@@ -122,33 +193,169 @@ export function mount(
     scene.look = lookAt(scene.hour);
     scene.orb = orbPosition(scene.hour, view, where);
     paintStatic(scene, view);
+    sail(view, 0);
     paintFrame(scene, view, scene.time);
   };
 
   const tick = (ms: number) => {
-    const { loop } = scene;
+    const { loop, view } = scene;
     loop.frame = requestAnimationFrame(tick);
-    if (ms - loop.last < FRAME_MS) return;
-    scene.time += Math.min(MAX_STEP, (ms - loop.last) / 1000);
+    if (!view) return;
+    const moving = busy();
+    if (!worldMoves() && !moving && !keysHeld()) {
+      // Only the visitor moves things now: stop until they do.
+      cancelAnimationFrame(loop.frame);
+      loop.frame = 0;
+      return;
+    }
+    if (ms - loop.last < (moving ? BUSY_FRAME_MS : FRAME_MS)) return;
+    const dt = Math.min(MAX_STEP, (ms - loop.last) / 1000);
     loop.last = ms;
-    if (scene.view) paintFrame(scene, scene.view, scene.time);
+    if (worldMoves()) scene.time += dt;
+    sail(view, dt);
+    paintFrame(scene, view, scene.time);
   };
 
-  /** Runs the animation only while it can be seen and motion is welcome. */
+  /** Runs the animation only while it can be seen and has something to show. */
   const updateLoop = () => {
     const { loop } = scene;
     const run =
       !scene.destroyed &&
-      !scene.fixedTime &&
-      !loop.reducedMotion &&
       loop.onScreen &&
-      loop.pageVisible;
+      loop.pageVisible &&
+      (worldMoves() || busy() || keysHeld());
     if (run && !loop.frame) loop.frame = requestAnimationFrame(tick);
     if (!run && loop.frame) {
       cancelAnimationFrame(loop.frame);
       loop.frame = 0;
     }
   };
+
+  // ---- Input ----
+
+  const firstUse = () => {
+    const callback = scene.onFirstUse;
+    scene.onFirstUse = null;
+    callback?.();
+  };
+
+  /** CSS pixels on the canvas to device pixels. */
+  const toDevice = (x: number, y: number): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    const view = scene.view;
+    if (!view || !box.width || !box.height) return [x, y];
+    return [(x / box.width) * view.W, (y / box.height) * view.H];
+  };
+
+  const goTo = (view: View, x: number, y: number) => {
+    if (!scene.boat) return;
+    scene.boat = { ...scene.boat, goal: goalAt(view, x, y) };
+  };
+
+  const pluckCable = (cable: CableId) => {
+    scene.plucks = addPluck(scene.plucks, cable);
+    try {
+      scene.audio ??= new AudioContext();
+      void scene.audio.resume();
+      playNote(scene.audio, cable.i);
+    } catch {
+      // No sound, but the cable still vibrates.
+    }
+  };
+
+  /** Plucks the cable under a point, once per press (dragging across plucks each in turn). */
+  const strum = (view: View, x: number, y: number) => {
+    const cable = cableAt(view, x, y);
+    if (!cable) return false;
+    const id = `${cable.s},${cable.i}`;
+    if (id === scene.pointer.lastCable) return false;
+    scene.pointer.lastCable = id;
+    pluckCable(cable);
+    return true;
+  };
+
+  const pointOf = (event: PointerEvent) => {
+    const box = canvas.getBoundingClientRect();
+    return toDevice(event.clientX - box.left, event.clientY - box.top);
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    const view = scene.view;
+    if (!view) return;
+    const [x, y] = pointOf(event);
+    scene.pointer.lastCable = "";
+    if (isWater(view, y)) {
+      scene.pointer.held = "water";
+      const w = distanceAt(view, y);
+      const strength = Math.max(0.35, Math.min(1.6, w / 260));
+      scene.rings = addRing(
+        scene.rings,
+        ((x - view.CX) * w) / view.F,
+        w,
+        strength,
+      );
+      goTo(view, x, y);
+      firstUse();
+    } else {
+      scene.pointer.held = "cable";
+      if (strum(view, x, y)) firstUse();
+    }
+    updateLoop();
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    const view = scene.view;
+    if (!view) return;
+    const [x, y] = pointOf(event);
+    // Off the water and the cables there is nothing to touch: no pointer cursor.
+    canvas.toggleAttribute(
+      "data-idle",
+      !isWater(view, y) && !cableAt(view, x, y),
+    );
+    if (scene.pointer.held === "water") {
+      goTo(view, x, Math.max(y, view.HY + 4 * view.D));
+    } else if (scene.pointer.held === "cable") {
+      strum(view, x, y);
+    }
+    updateLoop();
+  };
+
+  const onPointerUp = () => {
+    scene.pointer.held = null;
+  };
+
+  const setKeys = (keys: Iterable<string>) => {
+    const next = new Set([...keys].filter((key) => ARROWS.has(key)));
+    const released = [...scene.heldKeys].some((key) => !next.has(key));
+    scene.heldKeys = next;
+    // Letting go of an arrow stops steering; the boat drifts to a halt.
+    if (released && scene.boat) scene.boat = { ...scene.boat, goal: null };
+    updateLoop();
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!ARROWS.has(event.key)) return;
+    event.preventDefault();
+    setKeys([...scene.heldKeys, event.key]);
+    firstUse();
+  };
+
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (!ARROWS.has(event.key)) return;
+    setKeys([...scene.heldKeys].filter((key) => key !== event.key));
+  };
+
+  const onBlur = () => setKeys([]);
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("blur", onBlur);
+  globalThis.addEventListener("pointerup", onPointerUp);
+  globalThis.addEventListener("pointercancel", onPointerUp);
+
+  // ---- Size, visibility and motion preferences ----
 
   const resizeObserver = new ResizeObserver(render);
   resizeObserver.observe(canvas);
@@ -184,6 +391,27 @@ export function mount(
       scene.hour = next;
       render();
     },
+    setGoal(x, y) {
+      const view = scene.view;
+      if (!view || scene.destroyed) return false;
+      const [dx, dy] = toDevice(x, y);
+      if (!isWater(view, dy)) return false;
+      goTo(view, dx, dy);
+      updateLoop();
+      return true;
+    },
+    pluck(x, y) {
+      const view = scene.view;
+      if (!view || scene.destroyed) return false;
+      const cable = cableAt(view, ...toDevice(x, y));
+      if (!cable) return false;
+      pluckCable(cable);
+      updateLoop();
+      return true;
+    },
+    setKeys(keys) {
+      if (!scene.destroyed) setKeys(keys);
+    },
     resize: render,
     destroy() {
       if (scene.destroyed) return;
@@ -193,8 +421,17 @@ export function mount(
       intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       motionQuery?.removeEventListener("change", onMotion);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("blur", onBlur);
+      globalThis.removeEventListener("pointerup", onPointerUp);
+      globalThis.removeEventListener("pointercancel", onPointerUp);
+      void scene.audio?.close();
+      scene.audio = null;
       // Release the offscreen canvases' memory.
-      for (const c of [still, mirror]) {
+      for (const c of [still, mirror, span]) {
         c.width = 0;
         c.height = 0;
       }

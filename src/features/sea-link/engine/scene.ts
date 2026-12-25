@@ -1,5 +1,8 @@
+import type { Boat, WakePoint } from "./boat";
+import type { Pluck } from "./cables";
 import type { Look } from "./palette";
 import type { Point, View } from "./projection";
+import type { Ring } from "./ripples";
 import type { World } from "./world";
 
 /** All of one mounted scene's state. Nothing in the engine lives outside it. */
@@ -12,6 +15,9 @@ export type Scene = {
   /** The mirrored skyline and bridge, sliced into the water each frame. */
   mirror: HTMLCanvasElement;
   mirrorCtx: CanvasRenderingContext2D;
+  /** The bridge alone, drawn over the boat when it sails beyond the bridge. */
+  span: HTMLCanvasElement;
+  spanCtx: CanvasRenderingContext2D;
   world: World;
   /** The time slider, so the sun or moon sits above its thumb. */
   track: HTMLElement | null;
@@ -32,6 +38,24 @@ export type Scene = {
   time: number;
   /** True when the caller fixed the animation time. */
   fixedTime: boolean;
+
+  /** Null until the canvas first has a size. */
+  boat: Boat | null;
+  wake: WakePoint[];
+  rings: Ring[];
+  plucks: Pluck[];
+  /** Arrow keys held down, by KeyboardEvent.key. */
+  heldKeys: Set<string>;
+  /** Created on the first pluck, never before: no sound without a touch. */
+  audio: AudioContext | null;
+  pointer: {
+    /** What the press that is still down started on. */
+    held: "water" | "cable" | null;
+    /** The cable last plucked in this press, so a drag plucks each once. */
+    lastCable: string;
+  };
+  /** Called once, on the first tap, pluck or arrow key. */
+  onFirstUse: (() => void) | null;
 
   loop: {
     /** Pending animation frame id, or 0. */

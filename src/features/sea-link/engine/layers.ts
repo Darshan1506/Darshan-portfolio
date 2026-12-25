@@ -25,7 +25,7 @@ export function paintStatic(scene: Scene, view: View): void {
   const { still, mirror, stillCtx: g, mirrorCtx: q, look, orb, world } = scene;
   const { W, H, HY } = view;
   // Resizing also clears each canvas and resets its drawing state.
-  for (const canvas of [still, mirror]) {
+  for (const canvas of [still, mirror, scene.span]) {
     canvas.width = W;
     canvas.height = H;
   }
@@ -39,6 +39,9 @@ export function paintStatic(scene: Scene, view: View): void {
   g.clip();
   paintStructures(g, view, look, orb, world, 1);
   g.restore();
+
+  // The bridge without the skyline, to cover the boat when it is beyond it.
+  paintBridge(scene.spanCtx, view, look, orb, 1);
 
   paintStructures(q, view, look, orb, world, -1);
   tintReflection(q, view, look);
