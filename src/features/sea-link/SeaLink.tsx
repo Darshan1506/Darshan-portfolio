@@ -2,28 +2,32 @@
 
 import { useEffect, useRef } from "react";
 import { formatHour, mumbaiHour, skyAt } from "@/lib/time";
+import { mount, type SeaLinkScene, SLIDER_MAX } from "./engine";
 import styles from "./SeaLink.module.css";
 
-const SLIDER_MAX = 23.98;
 const LIVE_REFRESH_MS = 20_000;
 
 /**
  * The Sea Link view, the time-of-day slider and the Mumbai clock.
  *
  * Nothing here uses React state: the slider is uncontrolled, and the clock
- * text, slider value and <html data-sky> are written directly, so moving the
- * slider never re-renders the page.
+ * text, slider value, <html data-sky> and the scene are updated directly, so
+ * moving the slider never re-renders the page. If the canvas can't draw, a
+ * still image of the scene shows instead.
  */
 export function SeaLink() {
   const rootRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const nowRef = useRef<HTMLButtonElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<SeaLinkScene | null>(null);
   const liveRef = useRef(true);
 
   function show(hour: number) {
     const text = formatHour(hour);
     document.documentElement.dataset.sky = skyAt(hour);
+    sceneRef.current?.setHour(hour);
     if (timeRef.current) timeRef.current.textContent = `Mumbai, ${text}`;
     if (sliderRef.current) {
       sliderRef.current.value = String(hour);
@@ -39,17 +43,33 @@ export function SeaLink() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on mount; goLive only reads refs.
   useEffect(() => {
+    const root = rootRef.current;
+    const canvas = canvasRef.current;
+    if (!root || !canvas) return;
+    try {
+      sceneRef.current = mount(canvas, {
+        hour: mumbaiHour(),
+        track: sliderRef.current,
+      });
+    } catch {
+      root.setAttribute("data-failed", "");
+    }
     goLive();
-    rootRef.current?.setAttribute("data-ready", "");
+    root.setAttribute("data-ready", "");
     const timer = window.setInterval(() => {
       if (liveRef.current) goLive();
     }, LIVE_REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      sceneRef.current?.destroy();
+      sceneRef.current = null;
+    };
   }, []);
 
   return (
     <div ref={rootRef} className={styles.sea}>
       <canvas
+        ref={canvasRef}
         className={styles.view}
         role="img"
         aria-label="The Bandra-Worli Sea Link seen from the water, with the Mumbai skyline behind it"
