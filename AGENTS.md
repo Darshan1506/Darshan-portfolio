@@ -18,14 +18,14 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project rules
 
-Lasting rules for this repository, taken from `docs/BRIEF-2.md` (which replaces `docs/BRIEF.md`). The brief is the full specification. `docs/reference-2.html` is the approved design: `docs/reference.html` plus the Sea Link interaction, and where the brief says `reference.html`, read `reference-2.html`. Do not edit any of them.
+Lasting rules for this repository, taken from `docs/BRIEF-3.md` (which replaces `docs/BRIEF.md` and `docs/BRIEF-2.md`). The brief is the full specification. `docs/reference-3.html` is the approved design: `docs/reference.html` plus the Sea Link interaction and the owner's portrait. Where the brief says `reference.html`, read `reference-3.html`. Do not edit any of them.
 
 ### Design and content
 
-- Match `docs/reference-2.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
+- Match `docs/reference-3.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
 - Owner details, social links and projects are placeholders. Keep them in `src/content/site.ts`, marked `TODO`. Never invent real-looking replacements.
 - "I work across the whole product, from the database to the button you press" is draft copy: keep it marked `TODO: confirm`.
-- The portrait is a stand-in character. Keep it easy to swap.
+- The portrait is final: the owner's own face, drawn from his photo and used with his approval. Do not replace, redraw or regenerate it.
 
 ### Stack and dependencies
 
@@ -72,8 +72,12 @@ Lasting rules for this repository, taken from `docs/BRIEF-2.md` (which replaces 
 
 ### Portrait
 
-- Inline SVG. Lines draw themselves on load. Hover grows it, floods colour in from the bottom and winks. Tap or Enter toggles the same state, with `aria-pressed`.
-- With reduced motion, colour appears without movement.
+- Two aligned layers in one inline SVG (`src/features/portrait/PortraitArt.tsx`): the line drawing and the painting, `public/portrait.webp` (420 px, the same image the reference holds as a data URI). The painting loads on idle or when the pointer comes near, so the first hover is never blank.
+- At rest: lines only, in the theme's ink colour, 76px. They draw themselves once on load.
+- Hover grows it to 1.95x from the bottom left while an SVG mask of eight thick brush strokes reveals the painting from the shirt up to the hair; the lines fade once it is painted. Leaving wipes it back quickly. Tap, Enter or Space toggles the same state, with `aria-pressed`.
+- Keep the space above it clear (the home header's 62px top padding) so the grown portrait is never cut off.
+- With reduced motion, the painting appears without movement.
+- The design set the brush strokes' order with inline `style` attributes; here it lives in the stylesheet (`nth-child`), because the CSP forbids style attributes.
 
 ### Quality bar
 
