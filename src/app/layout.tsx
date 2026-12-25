@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { site } from "@/content/site";
+import { openGraph } from "@/lib/metadata";
 import { themeScript } from "@/lib/time";
+import { siteUrl } from "@/lib/url";
 import "./globals.css";
 
 const geist = Geist({
@@ -10,7 +12,11 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: site.title,
+  metadataBase: siteUrl,
+  title: { default: site.title, template: `%s · ${site.owner.name}` },
+  description: site.description,
+  openGraph: openGraph(),
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

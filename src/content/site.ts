@@ -24,6 +24,8 @@ export type Project = {
 
 export type Site = {
   title: string;
+  /** For search results and share previews. */
+  description: string;
   owner: {
     name: string;
     role: string;
@@ -38,19 +40,23 @@ export type Site = {
 
 const employer: Link = { label: "021.trade", href: "https://021.trade" };
 
+const intro: Span[] = [
+  { text: "I'm a full stack engineer at " },
+  { text: employer.label, href: employer.href },
+  { text: ", a stock broker with an app for stocks, futures and options." },
+];
+
 export const site: Site = {
   title: "Mumbai engineer portfolio",
+  // The about page's first paragraph, as plain text.
+  description: intro.map((span) => span.text).join(""),
   owner: {
     name: "Your name", // TODO: real name
     role: "Full stack engineer from Mumbai",
     email: "hello@example.com", // TODO: real email
   },
   about: [
-    [
-      { text: "I'm a full stack engineer at " },
-      { text: employer.label, href: employer.href },
-      { text: ", a stock broker with an app for stocks, futures and options." },
-    ],
+    intro,
     // TODO: confirm — draft copy.
     [
       {

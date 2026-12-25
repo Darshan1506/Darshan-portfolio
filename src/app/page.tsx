@@ -1,12 +1,23 @@
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { RichText } from "@/components/RichText";
 import { Section } from "@/components/Section";
+import { SiteFooter } from "@/components/SiteFooter";
 import { site } from "@/content/site";
-import { CopyEmail } from "@/features/contact/CopyEmail";
 import { HoldButton } from "@/features/pieces/HoldButton";
 import { PriceLine } from "@/features/pieces/PriceLine";
 import { RollingNumber } from "@/features/pieces/RollingNumber";
 import { Portrait } from "@/features/portrait/Portrait";
 import { SeaLink } from "@/features/sea-link/SeaLink";
+import { openGraph } from "@/lib/metadata";
+import { personJsonLd } from "@/lib/structured-data";
+
+export const metadata: Metadata = {
+  // The home page keeps the reference's title as is, without the template.
+  title: { absolute: site.title },
+  alternates: { canonical: "/" },
+  openGraph: openGraph({ url: "/" }),
+};
 
 const nav = [
   { label: "Projects", href: "#projects" },
@@ -112,27 +123,8 @@ export default function Home() {
         </div>
       </Section>
 
-      <footer
-        id="contact"
-        className="mt-[clamp(44px,6vw,72px)] flex flex-wrap items-center gap-x-[22px] border-t border-line pt-[18px]"
-      >
-        <a
-          href={`mailto:${owner.email}`}
-          className="inline-flex min-h-11 items-center"
-        >
-          {owner.email}
-        </a>
-        <CopyEmail email={owner.email} />
-        {site.links.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            className="inline-flex min-h-11 items-center"
-          >
-            {link.label}
-          </a>
-        ))}
-      </footer>
+      <SiteFooter />
+      <JsonLd data={personJsonLd()} />
     </>
   );
 }

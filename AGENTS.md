@@ -80,7 +80,7 @@ Lasting rules for this repository, taken from `docs/BRIEF.md`. The brief is the 
 - Before calling work done, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run e2e` (which builds first). `next build` does not lint.
 - CI (`.github/workflows/ci.yml`) runs typecheck, lint, test, build and e2e on each pull request.
 - Screenshot baselines are Linux-only (they skip on macOS). Run or update them with `npm run e2e:docker` (add `-- --update-snapshots` after an intended visual change); Docker must be running.
-- If the scene's drawing changes, regenerate the fallback stills with `scripts/sea-link-stills.mjs` (instructions at the top of the file).
+- If the scene's drawing changes, regenerate the fallback stills and the share image's bridge with `scripts/sea-link-stills.mjs` (instructions at the top of the file).
 
 ### Working agreements
 
