@@ -60,7 +60,10 @@ describe("themeScript", () => {
       }
     }
     const documentElement = { dataset: {} as Record<string, string> };
-    new Function("document", "Date", themeScript)({ documentElement }, FixedDate);
+    new Function("document", "Date", themeScript)(
+      { documentElement },
+      FixedDate,
+    );
     return documentElement.dataset.sky;
   }
 
@@ -79,7 +82,10 @@ describe("themeScript", () => {
     const BrokenDate = function BrokenDate() {
       throw new Error("no clock");
     };
-    new Function("document", "Date", themeScript)({ documentElement }, BrokenDate);
+    new Function("document", "Date", themeScript)(
+      { documentElement },
+      BrokenDate,
+    );
     expect(documentElement.dataset).toEqual({});
   });
 });
