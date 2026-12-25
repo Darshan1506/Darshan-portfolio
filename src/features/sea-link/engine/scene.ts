@@ -55,8 +55,8 @@ export type Scene = {
     pending: { x: number; y: number; clientX: number; clientY: number } | null;
     /** What the press that is still down started on. */
     held: "water" | "cable" | null;
-    /** The cable last plucked in this press, so a drag plucks each once. */
-    lastCable: string;
+    /** Cables plucked in this press, so a drag plucks each one once. */
+    plucked: Set<string>;
   };
   /** Called once, on the first tap, pluck or arrow key. */
   onFirstUse: (() => void) | null;

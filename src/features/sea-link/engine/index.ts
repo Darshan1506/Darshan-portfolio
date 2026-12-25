@@ -126,7 +126,7 @@ export function mount(
     plucks: [],
     heldKeys: new Set(),
     audio: null,
-    pointer: { id: null, pending: null, held: null, lastCable: "" },
+    pointer: { id: null, pending: null, held: null, plucked: new Set() },
     onFirstUse: options.onFirstUse ?? null,
     loop: {
       frame: 0,
@@ -275,8 +275,8 @@ export function mount(
     const cable = cableAt(view, x, y);
     if (!cable) return false;
     const id = `${cable.s},${cable.i}`;
-    if (id === scene.pointer.lastCable) return false;
-    scene.pointer.lastCable = id;
+    if (scene.pointer.plucked.has(id)) return false;
+    scene.pointer.plucked.add(id);
     pluckCable(cable, true);
     return true;
   };
@@ -288,7 +288,7 @@ export function mount(
 
   /** A press on the scene (device px): sail on the water, pluck elsewhere. */
   const press = (view: View, x: number, y: number) => {
-    scene.pointer.lastCable = "";
+    scene.pointer.plucked = new Set();
     if (isWater(view, y)) {
       scene.pointer.held = "water";
       const w = distanceAt(view, y);
@@ -343,6 +343,11 @@ export function mount(
     );
     const { pointer } = scene;
     if (event.pointerId !== pointer.id) return;
+    // The button came up where we couldn't hear it (over a context menu, say).
+    if (event.pointerType === "mouse" && !(event.buttons & 1)) {
+      release();
+      return;
+    }
     const pending = pointer.pending;
     if (pending) {
       const dx = Math.abs(event.clientX - pending.clientX);

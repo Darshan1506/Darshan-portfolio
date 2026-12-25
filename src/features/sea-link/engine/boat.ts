@@ -166,9 +166,10 @@ export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
   let stall = boat.stall ?? 0;
   const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   const kw = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+  // Arrow keys aim 60 m ahead, renewed every step while held.
   if (kx || kw) goal = [u + kx * 60, w + kw * 60];
-  // Keep the goal reachable, also after the view changes size.
-  if (goal) goal = reachable(view, goal);
+  // A tapped goal stays reachable, also after the view changes size.
+  else if (goal) goal = reachable(view, goal);
 
   let push = 0;
   let steer = 0;

@@ -426,11 +426,25 @@ describe("interaction", () => {
     const point = await cablePoint();
     mount(env.canvas(), calm);
     env.fire("pointerdown", { clientX: point.x, clientY: point.y });
-    env.fire("pointermove", { clientX: point.x, clientY: point.y + 1 });
+    env.fire("pointermove", {
+      buttons: 1,
+      clientX: point.x,
+      clientY: point.y + 1,
+    });
     expect(env.audio[0]?.notes).toBe(3);
+    // Back and forth across a neighbour, then back onto the first: once each.
+    env.fire("pointermove", {
+      buttons: 1,
+      clientX: point.x + 30,
+      clientY: point.y,
+    });
+    const afterNeighbour = env.audio[0]?.notes ?? 0;
+    env.fire("pointermove", { buttons: 1, clientX: point.x, clientY: point.y });
+    expect(env.audio[0]?.notes).toBe(afterNeighbour);
+    // A new press plucks it again.
     env.fire("pointerup");
     env.fire("pointerdown", { clientX: point.x, clientY: point.y });
-    expect(env.audio[0]?.notes).toBe(6);
+    expect(env.audio[0]?.notes).toBe(afterNeighbour + 3);
   });
 
   it("acts on a touch only once it is a tap, not the start of a scroll", async () => {
