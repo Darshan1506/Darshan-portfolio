@@ -2,6 +2,10 @@ import { RichText } from "@/components/RichText";
 import { Section } from "@/components/Section";
 import { site } from "@/content/site";
 import { CopyEmail } from "@/features/contact/CopyEmail";
+import { HoldButton } from "@/features/pieces/HoldButton";
+import { PriceLine } from "@/features/pieces/PriceLine";
+import { RollingNumber } from "@/features/pieces/RollingNumber";
+import { Portrait } from "@/features/portrait/Portrait";
 import { SeaLink } from "@/features/sea-link/SeaLink";
 
 const nav = [
@@ -10,12 +14,10 @@ const nav = [
   { label: "Contact", href: "#contact" },
 ];
 
-// Phase 4 puts PriceLine, HoldButton and RollingNumber in these boxes.
-const pieces = [
-  "Move along the line, sample data",
-  "One second, no pop-up",
-  "A number that rolls",
-];
+/** The tile each piece sits in. */
+const box =
+  "grid h-[200px] place-items-center overflow-hidden rounded-lg bg-tile transition-[background] duration-500 ease-[ease] min-[641px]:h-[220px]";
+const caption = "pt-2 text-[14px] text-mute";
 
 const rows = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-0.5 pb-3";
 
@@ -25,8 +27,7 @@ export default function Home() {
     <>
       <header className="flex flex-wrap justify-between gap-x-6 gap-y-1 pt-9">
         <div>
-          {/* Phase 4: the portrait button goes here (72px square). */}
-          <div className="mb-3 -ml-1 size-[72px]" />
+          <Portrait />
           <h1>{owner.name}</h1>
           <p className="text-mute">{owner.role}</p>
         </div>
@@ -90,14 +91,24 @@ export default function Home() {
 
       <Section id="pieces" title="Small pieces, try them" layout="stack">
         <div className="mt-3.5 grid grid-cols-1 gap-x-3.5 gap-y-6 min-[641px]:grid-cols-3">
-          {pieces.map((caption) => (
-            <figure key={caption}>
-              <div className="grid h-[200px] place-items-center overflow-hidden rounded-lg bg-tile transition-[background] duration-500 ease-[ease] min-[641px]:h-[220px]" />
-              <figcaption className="pt-2 text-[14px] text-mute">
-                {caption}
-              </figcaption>
-            </figure>
-          ))}
+          <figure>
+            <PriceLine className={box} />
+            <figcaption className={caption}>
+              Move along the line, sample data
+            </figcaption>
+          </figure>
+          <figure>
+            <div className={box}>
+              <HoldButton />
+            </div>
+            <figcaption className={caption}>One second, no pop-up</figcaption>
+          </figure>
+          <figure>
+            <div className={box}>
+              <RollingNumber />
+            </div>
+            <figcaption className={caption}>A number that rolls</figcaption>
+          </figure>
         </div>
       </Section>
 
