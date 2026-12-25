@@ -47,7 +47,7 @@ test("the slider redraws the scene", async ({ page }) => {
   await page.goto("/");
   await page.waitForSelector("[data-ready]");
   const noon = await canvasHash(page);
-  await page.getByRole("slider").fill("22");
+  await page.getByRole("slider", { name: /Time of day/ }).fill("22");
   expect(await canvasHash(page)).not.toBe(noon);
 });
 
@@ -106,7 +106,9 @@ for (const width of [390, 1200]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/");
       await page.waitForSelector("[data-ready]");
-      await page.getByRole("slider").fill(String(hour));
+      await page
+        .getByRole("slider", { name: /Time of day/ })
+        .fill(String(hour));
       const found = await orbAndThumb(page, MOON);
       expect(found?.count).toBeGreaterThan(200);
       expect(Math.abs((found?.orb ?? 0) - (found?.thumb ?? 0))).toBeLessThan(
@@ -157,7 +159,7 @@ test("reduced motion: one still frame, redrawn when the slider moves", async ({
   expect(await isAnimating(page)).toBe(false);
 
   const before = await canvasHash(page);
-  await page.getByRole("slider").fill("20");
+  await page.getByRole("slider", { name: /Time of day/ }).fill("20");
   expect(await canvasHash(page)).not.toBe(before);
   expect(await isAnimating(page)).toBe(false);
 });
@@ -179,7 +181,7 @@ test("shows a still image when the canvas can't draw", async ({ page }) => {
   expect(size).toEqual(canvas);
 
   // The slider still sets the theme, and the still image follows it.
-  await page.getByRole("slider").fill("12");
+  await page.getByRole("slider", { name: /Time of day/ }).fill("12");
   await expect(still).toHaveCSS("background-image", /sea-link\/day\.webp/);
   expect(errors).toEqual([]);
 });
