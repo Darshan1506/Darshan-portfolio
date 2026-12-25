@@ -126,7 +126,7 @@ export function mount(
     plucks: [],
     heldKeys: new Set(),
     audio: null,
-    pointer: { held: null, lastCable: "" },
+    pointer: { id: null, pending: null, held: null, lastCable: "" },
     onFirstUse: options.onFirstUse ?? null,
     loop: {
       frame: 0,
@@ -176,7 +176,7 @@ export function mount(
     if (scene.destroyed) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    if (!width) return;
+    if (!width || !height) return;
     const D = Math.min(scene.maxPixelRatio, globalThis.devicePixelRatio || 1);
     const W = Math.round(width * D);
     const H = Math.round(height * D);
@@ -185,7 +185,7 @@ export function mount(
       canvas.height = H;
     }
     const where = track();
-    const painted = `${W}x${H} ${where.left},${where.width} ${scene.hour}`;
+    const painted = `${W}x${H}@${D} ${where.left},${where.width} ${scene.hour}`;
     if (painted === scene.painted) return;
     scene.painted = painted;
     const view = createView(canvas.width, canvas.height, D);
@@ -221,6 +221,7 @@ export function mount(
     const { loop } = scene;
     const run =
       !scene.destroyed &&
+      scene.view !== null &&
       loop.onScreen &&
       loop.pageVisible &&
       (worldMoves() || busy() || keysHeld());
@@ -252,15 +253,21 @@ export function mount(
     scene.boat = { ...scene.boat, goal: goalAt(view, x, y) };
   };
 
-  const pluckCable = (cable: CableId) => {
+  /** Vibrates a cable; with sound only when a touch started it. */
+  const pluckCable = (cable: CableId, sound: boolean) => {
     scene.plucks = addPluck(scene.plucks, cable);
+    if (!sound) return;
     try {
       scene.audio ??= new AudioContext();
-      void scene.audio.resume();
+      if (scene.audio.state !== "running") resumeAudio();
       playNote(scene.audio, cable.i);
     } catch {
       // No sound, but the cable still vibrates.
     }
+  };
+
+  const resumeAudio = () => {
+    scene.audio?.resume().catch(() => {});
   };
 
   /** Plucks the cable under a point, once per press (dragging across plucks each in turn). */
@@ -270,7 +277,7 @@ export function mount(
     const id = `${cable.s},${cable.i}`;
     if (id === scene.pointer.lastCable) return false;
     scene.pointer.lastCable = id;
-    pluckCable(cable);
+    pluckCable(cable, true);
     return true;
   };
 
@@ -279,10 +286,8 @@ export function mount(
     return toDevice(event.clientX - box.left, event.clientY - box.top);
   };
 
-  const onPointerDown = (event: PointerEvent) => {
-    const view = scene.view;
-    if (!view) return;
-    const [x, y] = pointOf(event);
+  /** A press on the scene (device px): sail on the water, pluck elsewhere. */
+  const press = (view: View, x: number, y: number) => {
     scene.pointer.lastCable = "";
     if (isWater(view, y)) {
       scene.pointer.held = "water";
@@ -303,6 +308,30 @@ export function mount(
     updateLoop();
   };
 
+  /** How far a finger moves sideways before a touch counts as a drag, in CSS px. */
+  const DRAG_START = 10;
+
+  const onPointerDown = (event: PointerEvent) => {
+    const view = scene.view;
+    if (!view || !event.isPrimary) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const { pointer } = scene;
+    pointer.id = event.pointerId;
+    const [x, y] = pointOf(event);
+    if (event.pointerType === "mouse") {
+      press(view, x, y);
+    } else {
+      // A touch may be the start of a scroll (touch-action: pan-y): wait for
+      // the finger to lift, or to move sideways, before acting on it.
+      pointer.pending = {
+        x,
+        y,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      };
+    }
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     const view = scene.view;
     if (!view) return;
@@ -312,16 +341,45 @@ export function mount(
       "data-idle",
       !isWater(view, y) && !cableAt(view, x, y),
     );
-    if (scene.pointer.held === "water") {
+    const { pointer } = scene;
+    if (event.pointerId !== pointer.id) return;
+    const pending = pointer.pending;
+    if (pending) {
+      const dx = Math.abs(event.clientX - pending.clientX);
+      const dy = Math.abs(event.clientY - pending.clientY);
+      if (dx < DRAG_START || dx < dy) return;
+      pointer.pending = null;
+      press(view, pending.x, pending.y);
+    }
+    if (pointer.held === "water") {
       goTo(view, x, Math.max(y, view.HY + 4 * view.D));
-    } else if (scene.pointer.held === "cable") {
+    } else if (pointer.held === "cable") {
       strum(view, x, y);
     }
     updateLoop();
   };
 
-  const onPointerUp = () => {
-    scene.pointer.held = null;
+  const release = () => {
+    const { pointer } = scene;
+    pointer.id = null;
+    pointer.pending = null;
+    pointer.held = null;
+  };
+
+  const onPointerUp = (event: PointerEvent) => {
+    const { pointer, view } = scene;
+    if (event.pointerId !== pointer.id) return;
+    // A tap: the finger lifted without scrolling.
+    if (pointer.pending && view)
+      press(view, pointer.pending.x, pointer.pending.y);
+    release();
+    // Mobile browsers start audio only from a gesture that ends, like this one.
+    if (scene.audio && scene.audio.state !== "running") resumeAudio();
+  };
+
+  const onPointerCancel = (event: PointerEvent) => {
+    // The browser took the touch over to scroll: it was never a tap.
+    if (event.pointerId === scene.pointer.id) release();
   };
 
   const setKeys = (keys: Iterable<string>) => {
@@ -334,6 +392,8 @@ export function mount(
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // Leave shortcuts such as Alt+Left (back) to the browser.
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (!ARROWS.has(event.key)) return;
     event.preventDefault();
     setKeys([...scene.heldKeys, event.key]);
@@ -341,6 +401,8 @@ export function mount(
   };
 
   const onKeyUp = (event: KeyboardEvent) => {
+    // macOS sends no keyup for keys released while Cmd is down.
+    if (event.key === "Meta") setKeys([]);
     if (!ARROWS.has(event.key)) return;
     setKeys([...scene.heldKeys].filter((key) => key !== event.key));
   };
@@ -353,11 +415,29 @@ export function mount(
   canvas.addEventListener("keyup", onKeyUp);
   canvas.addEventListener("blur", onBlur);
   globalThis.addEventListener("pointerup", onPointerUp);
-  globalThis.addEventListener("pointercancel", onPointerUp);
+  globalThis.addEventListener("pointercancel", onPointerCancel);
 
   // ---- Size, visibility and motion preferences ----
 
-  const resizeObserver = new ResizeObserver(render);
+  const resizeObserver = new ResizeObserver(() => {
+    render();
+    updateLoop();
+  });
+
+  // Moving the window to a screen with another pixel ratio changes no size.
+  let ratioQuery: MediaQueryList | null = null;
+  const onPixelRatio = () => {
+    render();
+    watchPixelRatio();
+  };
+  const watchPixelRatio = () => {
+    ratioQuery?.removeEventListener("change", onPixelRatio);
+    ratioQuery = matchMedia(
+      `(resolution: ${globalThis.devicePixelRatio || 1}dppx)`,
+    );
+    ratioQuery.addEventListener("change", onPixelRatio);
+  };
+  watchPixelRatio();
   resizeObserver.observe(canvas);
   if (scene.track) resizeObserver.observe(scene.track);
 
@@ -405,7 +485,11 @@ export function mount(
       if (!view || scene.destroyed) return false;
       const cable = cableAt(view, ...toDevice(x, y));
       if (!cable) return false;
-      pluckCable(cable);
+      // Sound only inside a visitor's gesture: never from code alone.
+      pluckCable(
+        cable,
+        globalThis.navigator?.userActivation?.isActive ?? false,
+      );
       updateLoop();
       return true;
     },
@@ -427,8 +511,9 @@ export function mount(
       canvas.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("blur", onBlur);
       globalThis.removeEventListener("pointerup", onPointerUp);
-      globalThis.removeEventListener("pointercancel", onPointerUp);
-      void scene.audio?.close();
+      globalThis.removeEventListener("pointercancel", onPointerCancel);
+      ratioQuery?.removeEventListener("change", onPixelRatio);
+      scene.audio?.close().catch(() => {});
       scene.audio = null;
       // Release the offscreen canvases' memory.
       for (const c of [still, mirror, span]) {

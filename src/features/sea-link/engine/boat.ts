@@ -31,7 +31,12 @@ export type Boat = {
   roll: number;
   /** Where it is sailing to, or null. */
   goal: Point | null;
+  /** Seconds it has been held back from its goal by an obstacle or the edge. */
+  stall?: number;
 };
+
+/** Give up on a goal after this long without getting closer while blocked. */
+const STALL_LIMIT = 1;
 
 /** Which arrow keys are held. */
 export type Keys = {
@@ -95,7 +100,19 @@ export function goalAt(view: View, x: number, y: number): Point {
     nearestWater(view),
     Math.min(FAR, distanceAt(view, Math.max(2 + view.HY, y))),
   );
-  return [((x - view.CX) * w) / view.F, w];
+  return reachable(view, [((x - view.CX) * w) / view.F, w]);
+}
+
+/**
+ * A goal moved to where the boat can actually go: on the visible water and
+ * outside the towers and piers (a tap at a pier's foot means "go to the pier").
+ */
+export function reachable(view: View, [gu, gw]: Point): Point {
+  const w = clamp(gw, nearestWater(view), FAR);
+  const lim = halfWidthAt(view, w);
+  const [x, y] = toBridge(clamp(gu, -lim, lim), w);
+  const clear = keepClear(x, y);
+  return toView(clear.x, clear.y);
 }
 
 /** The shortest signed turn from heading a to heading b. */
@@ -146,16 +163,21 @@ export function isBehindBridge(boat: Boat): boolean {
 /** The boat after dt seconds: steering, weight, staying in view, missing the piers. */
 export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
   let { u, w, th, v, roll, goal } = boat;
+  let stall = boat.stall ?? 0;
   const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   const kw = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
   if (kx || kw) goal = [u + kx * 60, w + kw * 60];
+  // Keep the goal reachable, also after the view changes size.
+  if (goal) goal = reachable(view, goal);
 
   let push = 0;
   let steer = 0;
+  let before = Infinity;
   if (goal) {
     const du = goal[0] - u;
     const dw = goal[1] - w;
     const d = Math.hypot(du, dw);
+    before = d;
     if (d < 7) goal = null;
     else {
       const e = turn(th, Math.atan2(dw, du));
@@ -170,6 +192,7 @@ export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
   w += Math.sin(th) * v * dt;
 
   // Stay in view, and go between the piers, not through them.
+  const free: Point = [u, w];
   w = clamp(w, nearestWater(view), FAR);
   const lim = halfWidthAt(view, w);
   u = clamp(u, -lim, lim);
@@ -180,7 +203,24 @@ export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
     v *= 0.96 ** clear.hits;
     [u, w] = toView(clear.x, clear.y);
   }
-  return { u, w, th, v, roll, goal };
+
+  // Held back and getting no closer (pressed against a pier, say): give up,
+  // so the boat comes to rest instead of pushing for ever.
+  const blocked = free[0] !== u || free[1] !== w;
+  if (
+    goal &&
+    blocked &&
+    Math.hypot(goal[0] - u, goal[1] - w) >= before - 1e-6
+  ) {
+    stall += dt;
+  } else {
+    stall = 0;
+  }
+  if (stall > STALL_LIMIT) {
+    goal = null;
+    stall = 0;
+  }
+  return { u, w, th, v, roll, goal, stall };
 }
 
 /** True while anything still moves: sailing, drifting or a wake fading. */

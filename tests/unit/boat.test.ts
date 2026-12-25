@@ -178,6 +178,23 @@ describe("the boat", () => {
     expect(next.v).toBeLessThan(10);
   });
 
+  it("comes to rest after any tap on the water, even where it can't go", () => {
+    const random = createRandom(5);
+    for (const view of views) {
+      let boat = startingBoat(view);
+      for (let tap = 0; tap < 60; tap++) {
+        // Anywhere on the water: edges, pier feet and the pylons included.
+        const x = random() * view.W;
+        const y = view.HY + 3 * view.D + random() * (view.H - view.HY);
+        boat = { ...boat, goal: goalAt(view, x, y) };
+        for (let i = 0; i < 3000 && boat.goal; i++) {
+          boat = stepBoat(boat, NO_KEYS, 0.04, view);
+        }
+        expect(boat.goal).toBeNull();
+      }
+    }
+  });
+
   it("can sail between the piers, under the bridge", () => {
     const p = -275;
     // Halfway between two piers, on the bridge's centre line.

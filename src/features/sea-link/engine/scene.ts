@@ -49,6 +49,10 @@ export type Scene = {
   /** Created on the first pluck, never before: no sound without a touch. */
   audio: AudioContext | null;
   pointer: {
+    /** The pointer whose press is being followed. */
+    id: number | null;
+    /** A touch not yet known to be a tap or a drag (it may become a scroll). */
+    pending: { x: number; y: number; clientX: number; clientY: number } | null;
     /** What the press that is still down started on. */
     held: "water" | "cable" | null;
     /** The cable last plucked in this press, so a drag plucks each once. */

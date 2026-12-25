@@ -26,12 +26,14 @@ function createEnvironment() {
   class FakeAudio {
     closed = false;
     notes = 0;
+    state = "suspended";
     currentTime = 0;
     destination = {};
     constructor() {
       audio.push(this);
     }
     resume() {
+      this.state = "running";
       return Promise.resolve();
     }
     close() {
@@ -157,7 +159,14 @@ function createEnvironment() {
     /** Sends an event to the canvas's or window's listeners. */
     fire(type: string, event: object = {}) {
       for (const fn of inputListeners.get(type) ?? []) {
-        fn({ preventDefault() {}, ...event });
+        fn({
+          preventDefault() {},
+          isPrimary: true,
+          pointerId: 1,
+          button: 0,
+          pointerType: "mouse",
+          ...event,
+        });
       }
     },
     inputListeners: () =>
@@ -199,7 +208,8 @@ describe("mount and destroy", () => {
     expect(env.drawn()).toBe(1);
     expect(env.frames.size).toBe(1);
     expect(env.documentListeners.size).toBe(1);
-    expect(env.motionListeners.size).toBe(1);
+    // Reduced motion, and the pixel ratio (a move to another screen).
+    expect(env.motionListeners.size).toBe(2);
   });
 
   it("destroy removes every frame, observer and listener", () => {
@@ -277,14 +287,15 @@ describe("animation", () => {
 
   it("stops when reduced motion is switched on", () => {
     mount(env.canvas(), options);
-    for (const fn of env.motionListeners) fn({ matches: true });
+    for (const fn of [...env.motionListeners]) fn({ matches: true });
     expect(env.frames.size).toBe(0);
   });
 
   it("never animates with reduced motion, but still redraws for a new hour", () => {
     const scene = mount(env.canvas(), { ...options, reducedMotion: true });
     expect(env.frames.size).toBe(0);
-    expect(env.motionListeners.size).toBe(0);
+    // Only the pixel-ratio listener.
+    expect(env.motionListeners.size).toBe(1);
     const before = env.drawn();
     scene.setHour(19);
     expect(env.drawn()).toBe(before + 1);
@@ -388,16 +399,27 @@ describe("interaction", () => {
     const scene = mount(env.canvas(), calm);
     scene.setGoal(water.x, water.y);
     env.fire("pointerdown", { clientX: water.x, clientY: water.y });
+    env.fire("pointerup");
     expect(env.audio).toHaveLength(0);
 
-    expect(scene.pluck(point.x, point.y)).toBe(true);
+    env.fire("pointerdown", { clientX: point.x, clientY: point.y });
+    env.fire("pointerup");
     expect(env.audio).toHaveLength(1);
     expect(env.audio[0]?.notes).toBe(3);
-    scene.pluck(point.x, point.y);
+    expect(env.audio[0]?.state).toBe("running");
+    env.fire("pointerdown", { clientX: point.x, clientY: point.y });
     expect(env.audio).toHaveLength(1);
 
     scene.destroy();
     expect(env.audio[0]?.closed).toBe(true);
+  });
+
+  it("a pluck from code alone shakes the cable but makes no sound", async () => {
+    const point = await cablePoint();
+    const scene = mount(env.canvas(), calm);
+    expect(scene.pluck(point.x, point.y)).toBe(true);
+    expect(env.audio).toHaveLength(0);
+    expect(env.frames.size).toBe(1);
   });
 
   it("plucks each cable once per drag", async () => {
@@ -409,6 +431,82 @@ describe("interaction", () => {
     env.fire("pointerup");
     env.fire("pointerdown", { clientX: point.x, clientY: point.y });
     expect(env.audio[0]?.notes).toBe(6);
+  });
+
+  it("acts on a touch only once it is a tap, not the start of a scroll", async () => {
+    const point = await cablePoint();
+    const onFirstUse = vi.fn();
+    mount(env.canvas(), { ...calm, onFirstUse });
+    const touch = { pointerType: "touch" };
+
+    // Down, then the browser takes over to scroll: nothing happens.
+    env.fire("pointerdown", { ...touch, clientX: water.x, clientY: water.y });
+    env.fire("pointermove", {
+      ...touch,
+      clientX: water.x,
+      clientY: water.y - 30,
+    });
+    env.fire("pointercancel", touch);
+    env.fire("pointerdown", { ...touch, clientX: point.x, clientY: point.y });
+    env.fire("pointercancel", touch);
+    expect(env.frames.size).toBe(0);
+    expect(env.audio).toHaveLength(0);
+    expect(onFirstUse).not.toHaveBeenCalled();
+
+    // Down and up: a tap.
+    env.fire("pointerdown", { ...touch, clientX: water.x, clientY: water.y });
+    env.fire("pointerup", touch);
+    expect(env.frames.size).toBe(1);
+    expect(onFirstUse).toHaveBeenCalledTimes(1);
+  });
+
+  it("a sideways touch drag sails at once", () => {
+    mount(env.canvas(), calm);
+    const touch = { pointerType: "touch" };
+    env.fire("pointerdown", { ...touch, clientX: water.x, clientY: water.y });
+    env.fire("pointermove", {
+      ...touch,
+      clientX: water.x + 4,
+      clientY: water.y,
+    });
+    expect(env.frames.size).toBe(0);
+    env.fire("pointermove", {
+      ...touch,
+      clientX: water.x + 20,
+      clientY: water.y,
+    });
+    expect(env.frames.size).toBe(1);
+  });
+
+  it("ignores right clicks, second fingers and shortcut keys", () => {
+    const onFirstUse = vi.fn();
+    mount(env.canvas(), { ...calm, onFirstUse });
+    env.fire("pointerdown", { button: 2, clientX: water.x, clientY: water.y });
+    env.fire("pointerdown", {
+      isPrimary: false,
+      pointerType: "touch",
+      clientX: water.x,
+      clientY: water.y,
+    });
+    env.fire("pointerup", { isPrimary: false, pointerType: "touch" });
+    env.fire("keydown", { key: "ArrowRight", metaKey: true });
+    env.fire("keydown", { key: "ArrowLeft", altKey: true });
+    expect(env.frames.size).toBe(0);
+    expect(onFirstUse).not.toHaveBeenCalled();
+  });
+
+  it("comes to rest after a tap where the boat can't go, such as the canvas edge", () => {
+    const scene = mount(env.canvas(), calm);
+    for (const [x, y] of [
+      [2, 290],
+      [798, 290],
+      [400, 222],
+    ] as const) {
+      scene.setGoal(x, y);
+      let ms = 1000;
+      for (; ms < 200_000 && env.frames.size; ms += 16) env.tick(ms);
+      expect(env.frames.size).toBe(0);
+    }
   });
 
   it("ignores a pluck away from the cables", () => {
