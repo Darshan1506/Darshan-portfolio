@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { site } from "../../src/content/site";
 
-for (const width of [360, 390, 720, 1200]) {
-  test(`no sideways scroll at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
-    const scrollWidth = await page.evaluate(
-      () => document.documentElement.scrollWidth,
-    );
-    expect(scrollWidth).toBeLessThanOrEqual(width);
-  });
+for (const path of ["/", "/writing", "/writing/sample-post", "/missing"]) {
+  for (const width of [360, 390, 720, 1200]) {
+    test(`no sideways scroll on ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      const scrollWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
 }
 
 test("renders the content from site.ts", async ({ page }) => {
