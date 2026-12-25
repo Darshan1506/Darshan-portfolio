@@ -36,7 +36,7 @@ export default function Home() {
   const { owner } = site;
   return (
     <>
-      <header className="flex flex-wrap justify-between gap-x-6 gap-y-1 pt-9">
+      <header className="flex flex-wrap justify-between gap-x-6 gap-y-1 pt-[62px]">
         <div>
           <Portrait />
           <h1>{owner.name}</h1>

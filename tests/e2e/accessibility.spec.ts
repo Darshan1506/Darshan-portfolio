@@ -46,7 +46,9 @@ for (const path of pages) {
 for (const { hour, sky } of themesAt) {
   test(`pressed and confirmed states pass at ${sky}`, async ({ page }) => {
     await open(page, "/", hour);
-    await page.getByRole("button", { name: "Portrait, colour it in" }).click();
+    await page
+      .getByRole("button", { name: "My portrait, paint it in" })
+      .click();
 
     const hold = page.getByRole("button", { name: "Hold to confirm" });
     await hold.focus();

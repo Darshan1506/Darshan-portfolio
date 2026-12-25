@@ -1,12 +1,16 @@
+/* The sketch grows, then brush strokes paint it in from the shirt up. */
 .me {
   display: block;
-  width: 72px;
-  height: 72px;
+  width: 76px;
+  height: 76px;
   padding: 0;
-  margin: 0 0 12px -4px;
+  margin: 0 0 10px -6px;
   background: none;
-  transform-origin: 0 100%;
-  transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  /* Above the nav and the scene while grown. */
+  position: relative;
+  z-index: 1;
+  transform-origin: 10% 100%;
+  transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
   -webkit-tap-highlight-color: transparent;
 }
 .me svg {
@@ -20,14 +24,14 @@
 .ink {
   fill: none;
   stroke: var(--ink);
-  stroke-width: 1.5;
+  stroke-width: 1.35;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: stroke 0.3s;
+  transition: opacity 0.25s;
 }
-.ink > * {
+.ink path {
   stroke-dasharray: 1;
-  animation: ink 1.6s ease-out both;
+  animation: ink 1.8s ease-out both;
 }
 @keyframes ink {
   from {
@@ -38,53 +42,70 @@
   }
 }
 
-/* Colour floods in from the bottom. */
-.paint {
-  clip-path: circle(0 at 50% 100%);
-  transition: clip-path 0.55s ease-out;
+/* Eight thick strokes in the mask. At rest each dash sits off its path, so
+   nothing of the painting shows; leaving wipes them back quickly. */
+.brush path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 17;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1.3;
+  stroke-dashoffset: 1.15;
+  transition: stroke-dashoffset 0.22s ease-in;
 }
-.wink {
-  transition: opacity 0.15s;
+/* Their order, bottom to top (the design set these as inline styles, which
+   the page's Content-Security-Policy rules out). */
+.brush path:nth-child(2) {
+  --i: 1;
 }
-.shut {
-  opacity: 0;
+.brush path:nth-child(3) {
+  --i: 2;
+}
+.brush path:nth-child(4) {
+  --i: 3;
+}
+.brush path:nth-child(5) {
+  --i: 4;
+}
+.brush path:nth-child(6) {
+  --i: 5;
+}
+.brush path:nth-child(7) {
+  --i: 6;
+}
+.brush path:nth-child(8) {
+  --i: 7;
 }
 
-/* Coloured in: on hover (where hover exists), or toggled by tap or keyboard. */
+/* Painted: on hover (where hover exists), or toggled by tap or keyboard. One
+   stroke after another; the lines fade once it is painted. */
 @media (hover: hover) {
   .me:hover {
-    transform: scale(1.75) rotate(-3deg);
+    transform: scale(1.95);
   }
-  .me:hover .paint {
-    clip-path: circle(130% at 50% 100%);
+  .me:hover .brush path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.34s ease-out calc(var(--i, 0) * 75ms + 60ms);
   }
   .me:hover .ink {
-    stroke: #22130f;
-  }
-  .me:hover .open {
     opacity: 0;
-  }
-  .me:hover .shut {
-    opacity: 1;
+    transition: opacity 0.3s 0.62s;
   }
 }
 .me[aria-pressed="true"] {
-  transform: scale(1.75) rotate(-3deg);
+  transform: scale(1.95);
 }
-.me[aria-pressed="true"] .paint {
-  clip-path: circle(130% at 50% 100%);
+.me[aria-pressed="true"] .brush path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.34s ease-out calc(var(--i, 0) * 75ms + 60ms);
 }
 .me[aria-pressed="true"] .ink {
-  stroke: #22130f;
-}
-.me[aria-pressed="true"] .open {
   opacity: 0;
-}
-.me[aria-pressed="true"] .shut {
-  opacity: 1;
+  transition: opacity 0.3s 0.62s;
 }
 
-/* Reduced motion: the colour still comes in, but the portrait doesn't move. */
+/* Reduced motion: the painting still appears, but the portrait doesn't move
+   (transitions and the line animation are off globally). */
 @media (prefers-reduced-motion: reduce) {
   .me:hover,
   .me[aria-pressed="true"] {
