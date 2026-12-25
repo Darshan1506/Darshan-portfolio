@@ -11,7 +11,7 @@ export function SiteFooter() {
     >
       <a
         href={`mailto:${owner.email}`}
-        className="inline-flex min-h-11 items-center"
+        className="hit inline-flex min-h-11 items-center"
       >
         {owner.email}
       </a>
@@ -20,7 +20,7 @@ export function SiteFooter() {
         <a
           key={link.href}
           href={link.href}
-          className="inline-flex min-h-11 items-center"
+          className="hit inline-flex min-h-11 items-center"
         >
           {link.label}
         </a>

@@ -14,6 +14,21 @@
 
 /* Four quiet tones, one per part of the day. <html data-sky> is set before
    first paint by the inline script in the root layout; without it, day. */
+/* A tap area of at least 44×44px around a small control, without moving
+   anything: an invisible box centred on it. */
+@utility hit {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 @layer base {
   :root {
     --bg: #fff;

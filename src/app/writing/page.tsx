@@ -27,7 +27,9 @@ export default async function WritingPage() {
           <ul>
             {posts.map((post) => (
               <li key={post.slug} className={rows}>
-                <Link href={`/writing/${post.slug}`}>{post.title}</Link>
+                <Link href={`/writing/${post.slug}`} className="hit">
+                  {post.title}
+                </Link>
                 <time dateTime={post.date} className="text-mute tabular-nums">
                   {formatDate(post.date)}
                 </time>

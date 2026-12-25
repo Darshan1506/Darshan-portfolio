@@ -101,7 +101,9 @@ export function SeaLink() {
         <button
           ref={nowRef}
           type="button"
-          className="invisible p-0 underline underline-offset-4"
+          // Above the slider, which overlaps this row by 8px: the whole
+          // button stays tappable.
+          className="invisible relative p-0 underline underline-offset-4"
           onClick={goLive}
         >
           Back to now

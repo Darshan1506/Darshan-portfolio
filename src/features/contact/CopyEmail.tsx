@@ -26,7 +26,7 @@ export function CopyEmail({ email }: { email: string }) {
     <button
       type="button"
       aria-live="polite"
-      className="mr-auto inline-flex min-h-11 items-center p-0 text-mute hover:text-ink"
+      className="hit mr-auto inline-flex min-h-11 items-center p-0 text-mute hover:text-ink"
       onClick={copy}
     >
       {label}

@@ -55,9 +55,10 @@ export default function Home() {
         </nav>
       </header>
 
-      <SeaLink />
-
+      {/* Everything between header and footer is main content, for landmarks. */}
       <main>
+        <SeaLink />
+
         <Section title="About">
           <div className="grid max-w-[54ch] gap-4">
             {site.about.map((paragraph) => (
@@ -74,7 +75,9 @@ export default function Home() {
               <li key={job.company.href} className={rows}>
                 <span>
                   <span className="text-mute">{job.when} / </span>
-                  <a href={job.company.href}>{job.company.label}</a>
+                  <a href={job.company.href} className="hit">
+                    {job.company.label}
+                  </a>
                 </span>
                 <span>{job.role}</span>
               </li>
@@ -98,30 +101,30 @@ export default function Home() {
             )}
           </div>
         </Section>
-      </main>
 
-      <Section id="pieces" title="Small pieces, try them" layout="stack">
-        <div className="mt-3.5 grid grid-cols-1 gap-x-3.5 gap-y-6 min-[641px]:grid-cols-3">
-          <figure>
-            <PriceLine className={box} />
-            <figcaption className={caption}>
-              Move along the line, sample data
-            </figcaption>
-          </figure>
-          <figure>
-            <div className={box}>
-              <HoldButton />
-            </div>
-            <figcaption className={caption}>One second, no pop-up</figcaption>
-          </figure>
-          <figure>
-            <div className={box}>
-              <RollingNumber />
-            </div>
-            <figcaption className={caption}>A number that rolls</figcaption>
-          </figure>
-        </div>
-      </Section>
+        <Section id="pieces" title="Small pieces, try them" layout="stack">
+          <div className="mt-3.5 grid grid-cols-1 gap-x-3.5 gap-y-6 min-[641px]:grid-cols-3">
+            <figure>
+              <PriceLine className={box} />
+              <figcaption className={caption}>
+                Move along the line, sample data
+              </figcaption>
+            </figure>
+            <figure>
+              <div className={box}>
+                <HoldButton />
+              </div>
+              <figcaption className={caption}>One second, no pop-up</figcaption>
+            </figure>
+            <figure>
+              <div className={box}>
+                <RollingNumber />
+              </div>
+              <figcaption className={caption}>A number that rolls</figcaption>
+            </figure>
+          </div>
+        </Section>
+      </main>
 
       <SiteFooter />
       <JsonLd data={personJsonLd()} />
