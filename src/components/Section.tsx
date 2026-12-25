@@ -5,14 +5,17 @@ type SectionProps = {
   title: string;
   /** "split": heading beside the content (stacked below 641px). "stack": heading above. */
   layout?: "split" | "stack";
+  /** h2 on the home page; h1 where the section is the page's subject. */
+  as?: "h1" | "h2";
   children: ReactNode;
 };
 
-/** A home page section: a quiet heading and its content. */
+/** A section: a quiet heading and its content. */
 export function Section({
   id,
   title,
   layout = "split",
+  as: Heading = "h2",
   children,
 }: SectionProps) {
   const grid =
@@ -21,7 +24,7 @@ export function Section({
       : "block";
   return (
     <section id={id} className={`mt-[clamp(36px,5vw,56px)] ${grid}`}>
-      <h2 className="font-normal text-mute">{title}</h2>
+      <Heading className="font-normal text-mute">{title}</Heading>
       {children}
     </section>
   );
