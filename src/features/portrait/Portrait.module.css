@@ -1,0 +1,93 @@
+.me {
+  display: block;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  margin: 0 0 12px -4px;
+  background: none;
+  transform-origin: 0 100%;
+  transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.me svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The line drawing: each path has pathLength="1", so a dash of 1 draws it in. */
+.ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.3s;
+}
+.ink > * {
+  stroke-dasharray: 1;
+  animation: ink 1.6s ease-out both;
+}
+@keyframes ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Colour floods in from the bottom. */
+.paint {
+  clip-path: circle(0 at 50% 100%);
+  transition: clip-path 0.55s ease-out;
+}
+.wink {
+  transition: opacity 0.15s;
+}
+.shut {
+  opacity: 0;
+}
+
+/* Coloured in: on hover (where hover exists), or toggled by tap or keyboard. */
+@media (hover: hover) {
+  .me:hover {
+    transform: scale(1.75) rotate(-3deg);
+  }
+  .me:hover .paint {
+    clip-path: circle(130% at 50% 100%);
+  }
+  .me:hover .ink {
+    stroke: #22130f;
+  }
+  .me:hover .open {
+    opacity: 0;
+  }
+  .me:hover .shut {
+    opacity: 1;
+  }
+}
+.me[aria-pressed="true"] {
+  transform: scale(1.75) rotate(-3deg);
+}
+.me[aria-pressed="true"] .paint {
+  clip-path: circle(130% at 50% 100%);
+}
+.me[aria-pressed="true"] .ink {
+  stroke: #22130f;
+}
+.me[aria-pressed="true"] .open {
+  opacity: 0;
+}
+.me[aria-pressed="true"] .shut {
+  opacity: 1;
+}
+
+/* Reduced motion: the colour still comes in, but the portrait doesn't move. */
+@media (prefers-reduced-motion: reduce) {
+  .me:hover,
+  .me[aria-pressed="true"] {
+    transform: none;
+  }
+}
