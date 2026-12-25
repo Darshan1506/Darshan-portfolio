@@ -26,6 +26,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.4.2",
     "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
