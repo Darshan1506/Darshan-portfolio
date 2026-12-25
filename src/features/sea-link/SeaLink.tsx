@@ -74,6 +74,13 @@ export function SeaLink() {
         role="img"
         aria-label="The Bandra-Worli Sea Link seen from the water, with the Mumbai skyline behind it"
       />
+      <div className={`${styles.view} ${styles.still}`} aria-hidden="true" />
+      <noscript>
+        <div
+          className={`${styles.view} ${styles.still} ${styles.stillNoScript}`}
+          aria-hidden="true"
+        />
+      </noscript>
       <input
         ref={sliderRef}
         className={styles.hour}

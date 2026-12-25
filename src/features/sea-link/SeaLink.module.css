@@ -60,3 +60,26 @@
 .sea:not([data-ready]) .hour::-moz-range-thumb {
   opacity: 0;
 }
+
+/* A still of the scene, shown only if the canvas can't draw (or without
+   JavaScript). Scaled by height and centred, like the canvas drawing, and
+   picked per theme so it only downloads when shown. */
+.still {
+  display: none;
+  position: absolute;
+  top: 0;
+  background: url("/sea-link/day.webp") center / auto 100% no-repeat;
+}
+.sea[data-failed] .still,
+.stillNoScript {
+  display: block;
+}
+:global([data-sky="dawn"]) .still {
+  background-image: url("/sea-link/dawn.webp");
+}
+:global([data-sky="dusk"]) .still {
+  background-image: url("/sea-link/dusk.webp");
+}
+:global([data-sky="night"]) .still {
+  background-image: url("/sea-link/night.webp");
+}
