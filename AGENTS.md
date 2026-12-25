@@ -18,11 +18,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project rules
 
-Lasting rules for this repository, taken from `docs/BRIEF.md`. The brief is the full specification; `docs/reference.html` is the approved design. Do not edit either.
+Lasting rules for this repository, taken from `docs/BRIEF-2.md` (which replaces `docs/BRIEF.md`). The brief is the full specification. `docs/reference-2.html` is the approved design: `docs/reference.html` plus the Sea Link interaction, and where the brief says `reference.html`, read `reference-2.html`. Do not edit any of them.
 
 ### Design and content
 
-- Match `docs/reference.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
+- Match `docs/reference-2.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
 - Owner details, social links and projects are placeholders. Keep them in `src/content/site.ts`, marked `TODO`. Never invent real-looking replacements.
 - "I work across the whole product, from the database to the button you press" is draft copy: keep it marked `TODO: confirm`.
 - The portrait is a stand-in character. Keep it easy to swap.
@@ -50,15 +50,25 @@ Lasting rules for this repository, taken from `docs/BRIEF.md`. The brief is the 
 
 ### Sea Link
 
-- Engine public API: `mount(canvas, options)` returns `{ setHour(h), resize(), destroy() }`. React calls only these, and no React state changes per frame.
+- Engine public API: `mount(canvas, options)` returns `{ setHour(h), setGoal(x, y), pluck(x, y), setKeys(keys), resize(), destroy() }`. React calls only these, and no React state changes per frame. The engine listens for the canvas's own pointer and arrow-key events; `options.onFirstUse` lets React fade the hint through a ref.
 - All engine state lives in one scene object. `destroy()` removes every listener, observer and animation frame, and is safe under Strict Mode's double mount.
 - The bridge is in real metres: 128 m towers, 250 m main spans, 264 cables at 6 m spacing, piers every 50 m. The two pylons stand side by side at ONE position along the road.
 - Keep the seeded random numbers, and support a fixed clock for repeatable screenshots.
-- Static layers (sky, skyline, bridge, reflection) redraw only when the hour or size changes. Water, cars and boat animate at about 25 fps.
+- Static layers (sky, skyline, bridge, reflection, and the bare bridge drawn over the boat beyond it) redraw only when the hour or size changes. Water, cars and boat animate at about 25 fps, and at the full frame rate while the boat, a ripple or a cable moves.
 - Pause when off screen or when the tab is hidden. Cap device pixel ratio at 2.
-- Reduced motion: one still frame, redrawn when the slider moves.
+- Reduced motion: one still frame, redrawn when the slider moves. It animates only in response to the visitor (sailing, ripples, plucks), then stops.
 - Page text never waits for the scene. Its height is reserved so nothing shifts. If canvas fails, show a still image.
 - The slider is a real `<input type="range">` with a readable value such as "18:06". The sun or moon stays directly above its thumb.
+
+### Sea Link interaction
+
+- No score, timer, levels or losing.
+- Tap, click or drag on the water sails the boat there. The arrow keys steer when the canvas has focus (`tabindex="0"`, role `application`). Port the motion constants as they are.
+- The boat never passes through piers or towers, and beyond the bridge it is drawn behind the piers and legs.
+- Touch ripples flatten with distance. Cables vibrate when plucked by click or drag, with a soft note: long cables low, short ones high.
+- The AudioContext is created only on the first pluck and closed in `destroy()`. Never play sound without a touch.
+- `touch-action: pan-y` on the canvas, so vertical swipes still scroll. The hint line fades after first use.
+- Code lives in `engine/boat.ts`, `engine/ripples.ts` and `engine/cables.ts` (positions on the water in `engine/sea.ts`). Movement and collision are pure functions with unit tests.
 
 ### Portrait
 
