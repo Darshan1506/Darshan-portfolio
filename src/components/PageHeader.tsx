@@ -14,7 +14,7 @@ export function PageHeader() {
       >
         {site.owner.name}
       </Link>
-      <nav aria-label="Main" className="flex gap-5">
+      <nav aria-label="Main" className="flex flex-wrap gap-x-5">
         <Link href="/writing" className={quiet}>
           Writing
         </Link>

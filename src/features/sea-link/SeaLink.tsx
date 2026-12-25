@@ -107,7 +107,7 @@ export function SeaLink() {
         }}
       />
       <div
-        className={`${styles.clock} -mt-2 flex min-h-11 items-center justify-between text-[14px] text-mute tabular-nums`}
+        className={`${styles.clock} -mt-2 flex min-h-11 items-center justify-between text-[0.875rem] text-mute tabular-nums`}
       >
         {/* The clock is written after mount; the hidden sizer reserves its
             width so the hint beside it doesn't jump. */}

@@ -43,7 +43,7 @@ export default async function PostPage({
       <PageHeader />
       <main>
         <article className="mt-[clamp(36px,5vw,56px)] max-w-[62ch]">
-          <h1 className="text-[clamp(22px,3.2vw,28px)] leading-tight">
+          <h1 className="text-[clamp(1.375rem,3.2vw,1.75rem)] leading-tight">
             {post.title}
           </h1>
           <p className="mt-2 text-mute">

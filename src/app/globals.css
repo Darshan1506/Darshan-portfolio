@@ -78,7 +78,11 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font: 16px / 1.6 var(--font-sans);
+    /* rem, so text follows the visitor's font-size setting along with the
+       spacing (Tailwind's is in rem too). 16px by default, as designed. */
+    font: 1rem / 1.6 var(--font-sans);
+    /* A long word or URL wraps rather than pushing the page sideways. */
+    overflow-wrap: anywhere;
     overflow-x: clip;
     transition:
       background 0.5s,

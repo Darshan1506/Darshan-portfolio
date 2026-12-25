@@ -5,7 +5,7 @@ import type { MDXComponents } from "mdx/types";
  * globals.css; this only sets the rhythm of the prose.
  */
 const components: MDXComponents = {
-  h2: (props) => <h2 className="mt-6 text-[18px]" {...props} />,
+  h2: (props) => <h2 className="mt-6 text-[1.125rem]" {...props} />,
   h3: (props) => <h3 className="mt-4" {...props} />,
   ul: (props) => <ul className="list-disc pl-5 marker:text-mute" {...props} />,
   ol: (props) => (
@@ -23,7 +23,7 @@ const components: MDXComponents = {
   ),
   pre: (props) => (
     <pre
-      className="overflow-x-auto rounded-lg bg-tile p-4 text-[14px] leading-relaxed"
+      className="overflow-x-auto rounded-lg bg-tile p-4 text-[0.875rem] leading-relaxed"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so a keyboard can scroll a long line of code
       tabIndex={0}
       {...props}

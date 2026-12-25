@@ -28,7 +28,7 @@ const nav = [
 /** The tile each piece sits in. */
 const box =
   "grid h-[200px] place-items-center overflow-hidden rounded-lg bg-tile transition-[background] duration-500 ease-[ease] min-[641px]:h-[220px]";
-const caption = "pt-2 text-[14px] text-mute";
+const caption = "pt-2 text-[0.875rem] text-mute";
 
 const rows = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-0.5 pb-3";
 
@@ -42,7 +42,7 @@ export default function Home() {
           <h1>{owner.name}</h1>
           <p className="text-mute">{owner.role}</p>
         </div>
-        <nav aria-label="Main" className="flex gap-5">
+        <nav aria-label="Main" className="flex flex-wrap gap-x-5">
           {nav.map((item) => (
             <a
               key={item.href}
@@ -97,7 +97,9 @@ export default function Home() {
               ))}
             </ul>
             {site.projectsNote && (
-              <p className="mt-1 text-[14px] text-mute">{site.projectsNote}</p>
+              <p className="mt-1 text-[0.875rem] text-mute">
+                {site.projectsNote}
+              </p>
             )}
           </div>
         </Section>

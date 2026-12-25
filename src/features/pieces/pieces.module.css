@@ -29,9 +29,11 @@
 .hold {
   position: relative;
   overflow: hidden;
-  width: 178px;
-  height: 46px;
-  border-radius: 23px;
+  /* Grows if the visitor's text is larger; 178 × 46 as designed otherwise. */
+  min-width: 178px;
+  min-height: 46px;
+  padding: 0.25em 1.25em;
+  border-radius: 999px;
   background: var(--bg);
   touch-action: none;
   user-select: none;
@@ -80,14 +82,15 @@
   height: 44px;
   border-radius: 50%;
   background: var(--bg);
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1;
 }
-/* Positioned, so it also clips the screen-reader value inside it. */
+/* Positioned, so it also clips the screen-reader value inside it. Sizes in
+   rem so the number grows with the visitor's text (60 × 52 px by default). */
 .window {
   position: relative;
-  height: 60px;
-  width: 52px;
+  height: 3.75rem;
+  width: 3.25rem;
   overflow: hidden;
 }
 .reel {
@@ -96,34 +99,34 @@
 }
 .digit {
   display: block;
-  height: 60px;
-  font: 500 44px / 60px var(--font-sans);
+  height: 3.75rem;
+  font: 500 2.75rem / 3.75rem var(--font-sans);
   text-align: center;
 }
 .reel[data-value="1"] {
-  transform: translateY(-60px);
+  transform: translateY(-3.75rem);
 }
 .reel[data-value="2"] {
-  transform: translateY(-120px);
+  transform: translateY(-7.5rem);
 }
 .reel[data-value="3"] {
-  transform: translateY(-180px);
+  transform: translateY(-11.25rem);
 }
 .reel[data-value="4"] {
-  transform: translateY(-240px);
+  transform: translateY(-15rem);
 }
 .reel[data-value="5"] {
-  transform: translateY(-300px);
+  transform: translateY(-18.75rem);
 }
 .reel[data-value="6"] {
-  transform: translateY(-360px);
+  transform: translateY(-22.5rem);
 }
 .reel[data-value="7"] {
-  transform: translateY(-420px);
+  transform: translateY(-26.25rem);
 }
 .reel[data-value="8"] {
-  transform: translateY(-480px);
+  transform: translateY(-30rem);
 }
 .reel[data-value="9"] {
-  transform: translateY(-540px);
+  transform: translateY(-33.75rem);
 }
