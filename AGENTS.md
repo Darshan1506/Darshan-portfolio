@@ -20,23 +20,24 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 Lasting rules for this repository, taken from `docs/BRIEF-3.md` (which replaces `docs/BRIEF.md` and `docs/BRIEF-2.md`). The brief is the full specification. `docs/reference-3.html` is the approved design: `docs/reference.html` plus the Sea Link interaction and the owner's portrait. Where the brief says `reference.html`, read `reference-3.html`. Do not edit any of them.
 
+The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX.
+
 ### Design and content
 
 - Match `docs/reference-3.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
-- Owner details, social links and projects are placeholders. Keep them in `src/content/site.ts`, marked `TODO`. Never invent real-looking replacements.
-- "I work across the whole product, from the database to the button you press" is draft copy: keep it marked `TODO: confirm`.
+- All content lives in `src/content/site.ts`. It is the owner's final text: use it word for word, and don't rewrite, shorten or add to it. Never invent content.
 - The portrait is final: the owner's own face, drawn from his photo and used with his approval. Do not replace, redraw or regenerate it.
 
 ### Stack and dependencies
 
-- Next.js 16.5.3 or newer, App Router, React, TypeScript strict, Tailwind 4, Biome, Vitest, Playwright, MDX. Deploy target: Vercel.
+- Next.js 16.5.3 or newer, App Router, React, TypeScript strict, Tailwind 4, Biome, Vitest, Playwright. Deploy target: Vercel.
 - Read the bundled docs in `node_modules/next/dist/docs/` before using a Next.js API.
 - No database, auth, CMS, state library, animation library, UI kit or monorepo. Ask before adding any other runtime dependency.
 - Node 24.15 or newer (see `.nvmrc`).
 
 ### Structure
 
-- Server components by default. The only client components are SeaLink, Portrait, the three pieces (PriceLine, HoldButton, RollingNumber) and the copy-email button.
+- Server components by default. The only client components are SeaLink, Portrait and the copy-email button.
 - `src/features/sea-link/engine/` is plain TypeScript with no React imports.
 
 ### Time and themes
