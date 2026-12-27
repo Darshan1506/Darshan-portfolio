@@ -5,29 +5,42 @@ import { personJsonLd } from "@/lib/structured-data";
 
 describe("personJsonLd", () => {
   it("describes the owner from site.ts", () => {
-    // Test values only, standing in for the owner's real details.
-    const filled = {
-      ...site,
-      owner: { ...site.owner, email: "someone@test.dev" },
-      links: [{ label: "GitHub", href: "https://github.com/someone" }],
-    };
-    const person = personJsonLd(filled, "https://me.dev/");
-    expect(person).toMatchObject({
+    const person = personJsonLd(site, "https://me.dev/");
+    expect(person).toEqual({
       "@context": "https://schema.org",
       "@type": "Person",
-      name: site.owner.name,
+      name: "Darshan Rajpurohit",
       url: "https://me.dev/",
-      email: "mailto:someone@test.dev",
-      jobTitle: site.jobs[0]?.role,
-      worksFor: { "@type": "Organization", name: site.jobs[0]?.company.label },
-      sameAs: ["https://github.com/someone"],
+      email: "mailto:darshanrajpurohit47@gmail.com",
+      jobTitle: "Sr. software engineer",
+      worksFor: {
+        "@type": "Organization",
+        name: "021.trade",
+        url: "https://021.trade",
+      },
+      homeLocation: { "@type": "Place", name: "Mumbai, India" },
+      sameAs: [
+        "https://github.com/Darshan1506",
+        "https://www.linkedin.com/in/darshan-rajpurohit-b9a0b01b7",
+        "https://x.com/daarrsshhaannnn",
+      ],
     });
   });
 
-  it("leaves out the placeholder email and links", () => {
-    const person = personJsonLd(site, "https://me.dev/");
-    expect(person).not.toHaveProperty("email");
-    expect(person.sameAs).toEqual([]);
+  it("names a workplace without a site, without a URL", () => {
+    const person = personJsonLd(
+      {
+        ...site,
+        jobs: [
+          { when: "2023", place: { label: "Freelancing" }, role: "Freelancer" },
+        ],
+      },
+      "https://me.dev/",
+    );
+    expect(person.worksFor).toEqual({
+      "@type": "Organization",
+      name: "Freelancing",
+    });
   });
 
   it("leaves out the job when there is none", () => {

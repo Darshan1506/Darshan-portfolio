@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { site } from "../../src/content/site";
 
-for (const path of ["/", "/writing", "/writing/sample-post", "/missing"]) {
+for (const path of ["/", "/missing"]) {
   for (const width of [360, 390, 720, 1200]) {
     test(`no sideways scroll on ${path} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -40,7 +40,7 @@ const spills = (page: import("@playwright/test").Page) =>
 
 // A visitor who sets a larger default font size (or zooms text only) gets
 // larger text, and the page still fits a 320px phone.
-for (const path of ["/", "/writing", "/writing/sample-post"]) {
+for (const path of ["/", "/missing"]) {
   test(`fits 320px with text at 200% on ${path}`, async ({ browser }) => {
     // The test style is inline, which the page's policy rightly forbids.
     const context = await browser.newContext({
@@ -61,18 +61,16 @@ for (const path of ["/", "/writing", "/writing/sample-post"]) {
   });
 }
 
-test("long words in a post wrap instead of widening the page", async ({
-  page,
-}) => {
+test("long words wrap instead of widening the page", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/writing/sample-post");
+  await page.goto("/");
   await page.evaluate(() => {
     const long = "Donaudampfschifffahrtsgesellschaftskapitän".repeat(2);
     const title = document.querySelector("h1");
     if (title) title.textContent = long;
     const p = document.createElement("p");
-    p.innerHTML = `<a href="/">https://example.com/${long}/${long}</a> <code>src/${long}/${long}.tsx</code>`;
-    document.querySelector("article")?.append(p);
+    p.textContent = `https://github.com/${long}/${long}`;
+    document.querySelector("main section p")?.after(p);
   });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -84,9 +82,34 @@ test("renders the content from site.ts", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: site.owner.name }),
   ).toBeVisible();
-  for (const project of site.projects) {
-    await expect(page.getByText(project.name, { exact: true })).toBeVisible();
+  await expect(page.getByText(site.owner.role, { exact: true })).toBeVisible();
+  // The menu: Work and Contact, and nothing else.
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link"),
+  ).toHaveText(["Work", "Contact"]);
+  // Every About paragraph, word for word.
+  const about = page.locator("section", { has: page.getByText("About") });
+  await expect(about.locator("p")).toHaveText(
+    site.about.map((paragraph) => paragraph.map((span) => span.text).join("")),
+  );
+  for (const [label, href] of [
+    ["021.trade", "https://021.trade"],
+    ["Priti", "https://x.com/pritisinghhhh"],
+  ] as const) {
+    await expect(about.getByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      href,
+    );
   }
+  // Work rows: year / place, position on the right; only 021.trade links.
+  const work = page.locator("#work li");
+  await expect(work).toHaveText([
+    "2024 / 021.tradeSr. software engineer",
+    "2023 / FreelancingFreelancer",
+    "2022 / QutrixEngineering intern",
+  ]);
+  await expect(page.locator("#work a")).toHaveCount(1);
+  await expect(page.locator("#projects, #pieces")).toHaveCount(0);
   for (const link of site.links) {
     await expect(
       page.getByRole("link", { name: link.label, exact: true }),

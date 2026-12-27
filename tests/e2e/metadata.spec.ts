@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { site } from "../../src/content/site";
+import { LOCAL_URL } from "../../src/lib/url";
 
-// Built without SITE_URL, so absolute URLs use the placeholder address.
-const origin = "https://example.com";
+// Built without SITE_URL, so absolute URLs use the local server's address.
+const origin = LOCAL_URL;
 
 const meta = (page: Page, key: string) =>
   page
@@ -10,18 +11,11 @@ const meta = (page: Page, key: string) =>
     .getAttribute("content");
 
 const pages = [
-  { path: "/", canonical: origin, title: site.title, type: "website" },
   {
-    path: "/writing",
-    canonical: `${origin}/writing`,
-    title: `Writing · ${site.owner.name}`,
+    path: "/",
+    canonical: origin,
+    title: "Darshan Rajpurohit",
     type: "website",
-  },
-  {
-    path: "/writing/sample-post",
-    canonical: `${origin}/writing/sample-post`,
-    title: `A sample post · ${site.owner.name}`,
-    type: "article",
   },
 ];
 
@@ -35,7 +29,7 @@ for (const expected of pages) {
       "href",
       expected.canonical,
     );
-    expect(await meta(page, "description")).toBeTruthy();
+    expect(await meta(page, "description")).toBe("Full stack engineer");
     expect(await meta(page, "og:type")).toBe(expected.type);
     expect(await meta(page, "og:url")).toBe(expected.canonical);
     expect(await meta(page, "og:image")).toBe(`${origin}/opengraph-image`);
@@ -65,12 +59,11 @@ test("the home page describes its owner as a Person", async ({ page }) => {
   expect(data).toMatchObject({
     "@context": "https://schema.org",
     "@type": "Person",
-    name: site.owner.name,
+    name: "Darshan Rajpurohit",
     url: `${origin}/`,
+    email: "mailto:darshanrajpurohit47@gmail.com",
+    sameAs: site.links.map((link) => link.href),
   });
-  // The placeholder email and site-root links are left out until real.
-  expect(data).not.toHaveProperty("email");
-  expect(data.sameAs).toEqual([]);
 });
 
 test("the 404 page has its own title", async ({ page }) => {
@@ -93,9 +86,5 @@ test("the sitemap lists every page", async ({ request }) => {
   expect(response.status()).toBe(200);
   const xml = await response.text();
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(urls).toEqual([
-    `${origin}/`,
-    `${origin}/writing`,
-    `${origin}/writing/sample-post`,
-  ]);
+  expect(urls).toEqual([`${origin}/`]);
 });

@@ -14,7 +14,7 @@ const css = readFileSync(
   "utf8",
 );
 
-type Theme = Record<"bg" | "ink" | "mute" | "tile" | "line", string>;
+type Theme = Record<"bg" | "ink" | "mute" | "line", string>;
 
 function themeAt(selector: string): Theme {
   const start = css.indexOf(`${selector} {`);
@@ -30,7 +30,6 @@ function themeAt(selector: string): Theme {
     bg: value("bg"),
     ink: value("ink"),
     mute: value("mute"),
-    tile: value("tile"),
     line: value("line"),
   };
 }
@@ -56,13 +55,6 @@ function rgb(hex: string): [number, number, number] {
     number,
     number,
   ];
-}
-
-/** The hold button's label: white minus the colour behind it, as in the design. */
-function inverse(hex: string): string {
-  return `#${rgb(hex)
-    .map((c) => (255 - c).toString(16).padStart(2, "0"))
-    .join("")}`;
 }
 
 function luminance(hex: string): number {
@@ -93,13 +85,7 @@ for (const [name, t] of Object.entries(themes)) {
     // Text needs 4.5:1 (AA, normal size).
     it.each([
       ["body text", t.ink, t.bg],
-      ["muted text: role, nav, captions, clock", t.mute, t.bg],
-      ["the price on the chart tile", t.ink, t.tile],
-      ["− and + on their circles", t.ink, t.bg],
-      ["the hold label, before the fill", inverse(t.bg), t.bg],
-      ["the hold label, over the fill", inverse(t.ink), t.ink],
-      ["the fallback hold label, before the fill", t.ink, t.bg],
-      ["the fallback hold label, over the fill", t.bg, t.ink],
+      ["muted text: role, nav, years, clock", t.mute, t.bg],
     ])("%s is at least 4.5:1", (_, fg, bg) => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
@@ -107,10 +93,7 @@ for (const [name, t] of Object.entries(themes)) {
     // Controls and focus rings need 3:1 against what's around them (1.4.11).
     it.each([
       ["focus ring on the page", t.ink, t.bg],
-      ["focus ring on a tile", t.ink, t.tile],
       ["slider track and thumb", t.ink, t.bg],
-      ["the price line and its point", t.ink, t.tile],
-      ["the hold fill against the button", t.ink, t.bg],
     ])("%s is at least 3:1", (_, fg, bg) => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
     });

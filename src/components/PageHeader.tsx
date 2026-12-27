@@ -2,7 +2,7 @@ import Link from "next/link";
 import { site } from "@/content/site";
 
 const quiet =
-  "inline-flex min-h-11 items-center text-mute [text-decoration:none] hover:text-ink";
+  "hit inline-flex min-h-11 items-center text-mute [text-decoration:none] hover:text-ink";
 
 /** The header of the inner pages: the owner's name leads home. */
 export function PageHeader() {
@@ -15,8 +15,8 @@ export function PageHeader() {
         {site.owner.name}
       </Link>
       <nav aria-label="Main" className="flex flex-wrap gap-x-5">
-        <Link href="/writing" className={quiet}>
-          Writing
+        <Link href="/#work" className={quiet}>
+          Work
         </Link>
         <Link href="/#contact" className={quiet}>
           Contact

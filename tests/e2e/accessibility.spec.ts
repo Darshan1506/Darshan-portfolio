@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { mumbaiInstant, themesAt } from "./helpers";
 
-const pages = ["/", "/writing", "/writing/sample-post", "/missing"];
+const pages = ["/", "/missing"];
 
 /** WCAG 2.2 A and AA, plus axe's best practices (landmarks, headings). */
 const TAGS = [
@@ -44,21 +44,15 @@ for (const path of pages) {
 }
 
 for (const { hour, sky } of themesAt) {
-  test(`pressed and confirmed states pass at ${sky}`, async ({ page }) => {
+  test(`the painted portrait passes at ${sky}`, async ({ page }) => {
     await open(page, "/", hour);
-    await page
-      .getByRole("button", { name: "My portrait, paint it in" })
-      .click();
-
-    const hold = page.getByRole("button", { name: "Hold to confirm" });
-    await hold.focus();
-    await page.keyboard.down(" ");
-    await expect(page.getByRole("button", { name: "Confirmed" })).toBeVisible({
-      timeout: 3000,
+    const portrait = page.getByRole("button", {
+      name: "My portrait, paint it in",
     });
-    await page.waitForTimeout(300);
+    await portrait.click();
+    await expect(portrait).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(1100);
     expect(await violations(page)).toEqual([]);
-    await page.keyboard.up(" ");
   });
 }
 
