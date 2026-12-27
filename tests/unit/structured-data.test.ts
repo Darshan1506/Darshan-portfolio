@@ -26,7 +26,7 @@ describe("personJsonLd", () => {
         jobTitle: "Sr. software engineer",
         worksFor: {
           "@type": "Organization",
-          name: "021.trade",
+          name: "021 Trade",
           url: "https://021.trade",
         },
         homeLocation: { "@type": "Place", name: "Mumbai" },

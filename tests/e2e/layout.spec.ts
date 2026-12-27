@@ -101,10 +101,10 @@ test("renders the content from site.ts", async ({ page }) => {
       href,
     );
   }
-  // Work rows: year / place, position on the right; only 021.trade links.
+  // Work rows: year / place, position on the right; only 021 Trade links.
   const work = page.locator("#work li");
   await expect(work).toHaveText([
-    "2024 / 021.tradeSr. software engineer",
+    "2024 / 021 TradeSr. software engineer",
     "2023 / FreelancingFreelancer",
     "2022 / QutrixEngineering intern",
   ]);

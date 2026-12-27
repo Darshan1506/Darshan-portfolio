@@ -78,7 +78,7 @@ export const site: Site = {
   jobs: [
     {
       when: "2024",
-      place: { label: "021.trade", href: "https://021.trade" },
+      place: { label: "021 Trade", href: "https://021.trade" },
       role: "Sr. software engineer",
     },
     { when: "2023", place: { label: "Freelancing" }, role: "Freelancer" },
