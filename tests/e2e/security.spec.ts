@@ -2,8 +2,6 @@ import { expect, type Page, test } from "@playwright/test";
 
 const pages = [
   { path: "/", status: 200 },
-  { path: "/writing", status: 200 },
-  { path: "/writing/sample-post", status: 200 },
   { path: "/missing", status: 404 },
 ];
 

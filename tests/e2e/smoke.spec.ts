@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { collectErrors, mumbaiInstant, themesAt } from "./helpers";
 
-const pages = ["/", "/writing", "/writing/sample-post"];
+const pages = ["/"];
 
 for (const path of pages) {
   for (const { hour, sky } of themesAt) {

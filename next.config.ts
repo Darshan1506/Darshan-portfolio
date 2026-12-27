@@ -1,4 +1,3 @@
-import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 import { HEADER_POLICY } from "./scripts/csp.mjs";
 
@@ -38,7 +37,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-// MDX for posts in src/content/writing (imported by the writing pages).
-const withMDX = createMDX();
-
-export default withMDX(nextConfig);
+export default nextConfig;
