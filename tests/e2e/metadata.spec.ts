@@ -35,6 +35,7 @@ for (const expected of pages) {
     expect(await meta(page, "og:image")).toBe(`${origin}/opengraph-image`);
     expect(await meta(page, "og:image:alt")).toContain(site.owner.name);
     expect(await meta(page, "twitter:card")).toBe("summary_large_image");
+    expect(await meta(page, "twitter:creator")).toBe("@daarrsshhaannnn");
     // Exactly one share image per page.
     await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
   });
@@ -51,19 +52,25 @@ test("the share image is a 1200×630 PNG", async ({ request }) => {
   expect(png.readUInt32BE(20)).toBe(630);
 });
 
-test("the home page describes its owner as a Person", async ({ page }) => {
+test("the home page names the site and describes its owner", async ({
+  page,
+}) => {
   await page.goto("/");
   const blocks = page.locator('script[type="application/ld+json"]');
   await expect(blocks).toHaveCount(1);
   const data = JSON.parse((await blocks.textContent()) ?? "");
-  expect(data).toMatchObject({
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: "Darshan Rajpurohit",
-    url: `${origin}/`,
-    email: "mailto:darshanrajpurohit47@gmail.com",
-    sameAs: site.links.map((link) => link.href),
-  });
+  expect(data["@context"]).toBe("https://schema.org");
+  expect(data["@graph"]).toMatchObject([
+    { "@type": "WebSite", name: "Darshan Rajpurohit", url: `${origin}/` },
+    {
+      "@type": "Person",
+      name: "Darshan Rajpurohit",
+      url: `${origin}/`,
+      email: "mailto:darshanrajpurohit47@gmail.com",
+      jobTitle: "Sr. software engineer",
+      sameAs: site.links.map((link) => link.href),
+    },
+  ]);
 });
 
 test("the 404 page has its own title", async ({ page }) => {

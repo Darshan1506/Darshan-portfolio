@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { site } from "@/content/site";
-import { openGraph } from "@/lib/metadata";
+import { openGraph, xHandle } from "@/lib/metadata";
 import { themeScript } from "@/lib/time";
 import { siteUrl } from "@/lib/url";
 import "./globals.css";
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: { default: site.title, template: `%s · ${site.owner.name}` },
   description: site.description,
   openGraph: openGraph(),
-  twitter: { card: "summary_large_image" },
+  twitter: { card: "summary_large_image", creator: xHandle },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

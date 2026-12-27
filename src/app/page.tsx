@@ -21,7 +21,8 @@ const nav = [
   { label: "Contact", href: "#contact" },
 ];
 
-const rows = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-0.5 pb-3";
+// Year and place keep their width; on narrow phones the position wraps instead.
+const rows = "grid grid-cols-[auto_1fr] gap-x-5 gap-y-0.5 pb-3";
 
 export default function Home() {
   const { owner } = site;
@@ -74,7 +75,7 @@ export default function Home() {
                     place.label
                   )}
                 </span>
-                <span>{role}</span>
+                <span className="text-right">{role}</span>
               </li>
             ))}
           </ul>
