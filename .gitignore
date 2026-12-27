@@ -45,3 +45,13 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# project notes: the briefs and approved designs, kept locally only
+/docs/
+
+# tool caches
+/cache/
+
+# editors
+.idea/
+.vscode/

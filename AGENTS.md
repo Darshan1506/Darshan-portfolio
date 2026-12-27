@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project rules
 
-Lasting rules for this repository, taken from `docs/BRIEF-3.md` (which replaces `docs/BRIEF.md` and `docs/BRIEF-2.md`). The brief is the full specification. `docs/reference-3.html` is the approved design: `docs/reference.html` plus the Sea Link interaction and the owner's portrait. Where the brief says `reference.html`, read `reference-3.html`. Do not edit any of them.
+Lasting rules for this repository, taken from `docs/BRIEF-3.md` (which replaces `docs/BRIEF.md` and `docs/BRIEF-2.md`). The brief is the full specification. `docs/reference-3.html` is the approved design: `docs/reference.html` plus the Sea Link interaction and the owner's portrait. Where the brief says `reference.html`, read `reference-3.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
 
 The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX.
 
