@@ -18,13 +18,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project rules
 
-Lasting rules for this repository, taken from `docs/BRIEF-3.md` (which replaces `docs/BRIEF.md` and `docs/BRIEF-2.md`). The brief is the full specification. `docs/reference-3.html` is the approved design: `docs/reference.html` plus the Sea Link interaction and the owner's portrait. Where the brief says `reference.html`, read `reference-3.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
+Lasting rules for this repository, taken from `docs/BRIEF-4.md` (which replaces the earlier briefs). The brief is the full specification. `docs/reference-4.html` is the approved design: the owner's content, the Sea Link interaction and his living portrait. Where the brief says `reference.html`, read `reference-4.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
 
 The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX.
 
 ### Design and content
 
-- Match `docs/reference-3.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
+- Match `docs/reference-4.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
 - All content lives in `src/content/site.ts`. It is the owner's final text: use it word for word, and don't rewrite, shorten or add to it. Never invent content.
 - The portrait is final: the owner's own face, drawn from his photo and used with his approval. Do not replace, redraw or regenerate it.
 
@@ -73,11 +73,16 @@ The owner has since changed the content, and his changes win over the brief and 
 
 ### Portrait
 
-- Two aligned layers in one inline SVG (`src/features/portrait/PortraitArt.tsx`): the line drawing and the painting, `public/portrait.webp` (420 px, the same image the reference holds as a data URI). The painting loads on idle or when the pointer comes near, so the first hover is never blank.
-- At rest: lines only, in the theme's ink colour, 76px. They draw themselves once on load.
-- Hover grows it to 1.95x from the bottom left while an SVG mask of eight thick brush strokes reveals the painting from the shirt up to the hair; the lines fade once it is painted. Leaving wipes it back quickly. Tap, Enter or Space toggles the same state, with `aria-pressed`.
+- Port the SVG, CSS and script from the reference exactly, including the numbers.
+- One inline SVG (`src/features/portrait/PortraitArt.tsx`) with two versions of him: the sketch (`.ink`) and the painting (`.paint`). The painting is layers, back to front: `public/portrait/body.webp`, then a head group holding `head.webp`, two vector eyes, eyebrows, and a glasses group holding `glasses.webp`. The three images are 420 px, share one frame and are byte for byte the ones the reference holds as data URIs. They load on idle or when the pointer comes near, so the first hover is never blank.
+- At rest: the sketch only, in the theme's ink colour, 76px. It draws itself once on load. Its eyes already follow the cursor and blink.
+- Hover grows it to 1.95x from the bottom left while an SVG mask of eight thick brush strokes reveals the painting from the shirt up; the lines fade once it is painted. The painted eyes stay shut until the face is in (760 ms), then open and blink. Leaving wipes it back.
+- Gaze: `--x` and `--y` (-1 to 1) are set on the button from the cursor anywhere on the page. The head moves least, the glasses more, the irises most. With no cursor for 4 seconds, and always on touch, he glances around by himself.
+- Blinks at random every 2.3 to 5.6 seconds, sometimes twice, never while the tab is hidden.
+- Click, tap, Enter or Space toggles the painted state with `aria-pressed`. When painted, he lowers his glasses, raises his eyebrows and winks.
+- The classes (`on`, `awake`, `blink`, `wink`) and the gaze variables are set through a ref, never through React state. Unmounting removes the listeners and clears every timer.
 - Keep the space above it clear (the home header's 62px top padding) so the grown portrait is never cut off.
-- With reduced motion, the painting appears without movement.
+- With reduced motion, the painting and eyes appear at once, without movement. No blinking, following or winking.
 - The design set the brush strokes' order with inline `style` attributes; here it lives in the stylesheet (`nth-child`), because the CSP forbids style attributes.
 
 ### Quality bar
