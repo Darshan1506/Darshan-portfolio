@@ -189,3 +189,46 @@ test("Work rows: three columns, the position under the place on phones", async (
     }
   }
 });
+
+// Larger text (a visitor's own setting) on any screen: the Work rows step
+// down (position under the place, then the year above it) instead of
+// breaking a word across lines.
+test("Work rows never break a word, whatever the text size", async ({
+  browser,
+}) => {
+  // The test style is inline, which the page's policy rightly forbids.
+  const context = await browser.newContext({ bypassCSP: true });
+  const page = await context.newPage();
+  for (const width of [280, 320, 390, 430, 768, 1200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    for (const size of ["100%", "150%", "200%"]) {
+      await page.addStyleTag({ content: `html { font-size: ${size} }` });
+      const broken = await page.locator("#work li").evaluateAll((rows) => {
+        const found: string[] = [];
+        for (const row of rows) {
+          const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent ?? "";
+            for (const match of text.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const lines = new Set(
+                [...range.getClientRects()].map((r) => Math.round(r.top)),
+              );
+              if (lines.size > 1) found.push(match[0]);
+            }
+          }
+        }
+        return found;
+      });
+      expect(broken, `${width}px, text at ${size}`).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${width}px, text at ${size}`,
+      ).toBeLessThanOrEqual(width);
+    }
+  }
+  await context.close();
+});
