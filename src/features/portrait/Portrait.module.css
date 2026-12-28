@@ -42,6 +42,76 @@
   }
 }
 
+/* He is alive: the head follows the cursor, the glasses move a touch more,
+   the eyes most of all (--x and --y, -1 to 1, are set on the button). */
+.head,
+.specs,
+.iris {
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.head {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  transform: translate(calc(var(--x, 0) * 1.3px), calc(var(--y, 0) * 0.9px))
+    rotate(calc(var(--x, 0) * 2.2deg));
+}
+.specs {
+  transform: translate(calc(var(--x, 0) * 0.7px), calc(var(--y, 0) * 0.5px));
+}
+.iris {
+  transform: translate(calc(var(--x, 0) * 1.8px), calc(var(--y, 0) * 1px));
+}
+.ink .iris {
+  fill: var(--ink);
+  stroke: none;
+}
+.brows {
+  transition: transform 0.2s;
+}
+
+/* Eyes: the painted ones stay shut until he is awake (once the face is
+   painted). A blink shuts both, a wink the right one; while shut, the
+   painted eyes show their lower lid. */
+.eye {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  transition: transform 0.09s ease-in;
+}
+.paint .eye {
+  transform: scaleY(0.05);
+}
+.me.awake .paint .eye {
+  transform: none;
+}
+.me.blink .eye,
+.me.wink .r,
+.me.awake.blink .paint .eye,
+.me.awake.wink .paint .r {
+  transform: scaleY(0.05);
+}
+.lid {
+  transition: opacity 0.04s 0.04s;
+}
+.me.awake .lid {
+  opacity: 0;
+}
+.me.awake.blink .lid,
+.me.awake.wink .lid.r {
+  opacity: 1;
+}
+.paint .lid.r,
+.paint .lid.l {
+  transform: none;
+}
+
+/* The wink: he lowers his glasses and raises his eyebrows. */
+.me.wink .specs {
+  transform: translate(calc(var(--x, 0) * 0.7px), 3.6px) rotate(1.5deg);
+}
+.me.wink .brows {
+  transform: translateY(-1.2px);
+}
+
 /* Eight thick strokes in the mask. At rest each dash sits off its path, so
    nothing of the painting shows; leaving wipes them back quickly. */
 .brush path {
@@ -92,14 +162,14 @@
     transition: opacity 0.3s 0.62s;
   }
 }
-.me[aria-pressed="true"] {
+.me.on {
   transform: scale(1.95);
 }
-.me[aria-pressed="true"] .brush path {
+.me.on .brush path {
   stroke-dashoffset: 0;
   transition: stroke-dashoffset 0.34s ease-out calc(var(--i, 0) * 75ms + 60ms);
 }
-.me[aria-pressed="true"] .ink {
+.me.on .ink {
   opacity: 0;
   transition: opacity 0.3s 0.62s;
 }
@@ -108,7 +178,7 @@
    (transitions and the line animation are off globally). */
 @media (prefers-reduced-motion: reduce) {
   .me:hover,
-  .me[aria-pressed="true"] {
+  .me.on {
     transform: none;
   }
 }
