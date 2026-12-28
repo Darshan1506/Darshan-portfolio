@@ -93,7 +93,7 @@ test("renders the content from site.ts", async ({ page }) => {
     site.about.map((paragraph) => paragraph.map((span) => span.text).join("")),
   );
   for (const [label, href] of [
-    ["021.trade", "https://021.trade"],
+    ["021 Trade", "https://021.trade"],
     ["Priti", "https://x.com/pritisinghhhh"],
   ] as const) {
     await expect(about.getByRole("link", { name: label })).toHaveAttribute(
@@ -101,14 +101,21 @@ test("renders the content from site.ts", async ({ page }) => {
       href,
     );
   }
-  // Work rows: year / place, position on the right; only 021 Trade links.
+  // The company is "021 Trade" wherever the page shows it as text.
+  await expect(page.locator("body")).not.toContainText("021.trade");
+  // Work rows: year, place, position, in this order; 021 Trade and
+  // HyDRAULIC link to their sites.
   const work = page.locator("#work li");
   await expect(work).toHaveText([
-    "2024 / 021 TradeSr. software engineer",
-    "2023 / FreelancingFreelancer",
-    "2022 / QutrixEngineering intern",
+    "2024–present021 TradeSr. software engineer",
+    "2026HyDRAULICContract",
+    "2023FreelancingFreelancer",
+    "2022QutrixEngineering intern",
   ]);
-  await expect(page.locator("#work a")).toHaveCount(1);
+  const places = page.locator("#work a");
+  await expect(places).toHaveText(["021 Trade", "HyDRAULIC"]);
+  await expect(places.nth(0)).toHaveAttribute("href", "https://021.trade");
+  await expect(places.nth(1)).toHaveAttribute("href", "https://www.hydrau.lc");
   await expect(page.locator("#projects, #pieces")).toHaveCount(0);
   for (const link of site.links) {
     await expect(
@@ -118,4 +125,67 @@ test("renders the content from site.ts", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: site.owner.email }),
   ).toHaveAttribute("href", `mailto:${site.owner.email}`);
+});
+
+// Work rows: three columns, the year muted in a fixed column (7.4em) that
+// never wraps and the position on the right. At 420px and below, the
+// position moves under the place, muted.
+test("Work rows: three columns, the position under the place on phones", async ({
+  page,
+}) => {
+  const layout = () =>
+    page.locator("#work li").evaluateAll((rows) =>
+      rows.map((row) => {
+        const [year, place, role] = [...row.children];
+        if (!year || !place || !role) throw new Error("a row lost a column");
+        const box = (el: Element) => el.getBoundingClientRect();
+        const em = parseFloat(getComputedStyle(row).fontSize);
+        return {
+          yearColumn: Number(
+            (
+              parseFloat(getComputedStyle(row).gridTemplateColumns) / em
+            ).toFixed(1),
+          ),
+          yearLines: Math.round(
+            box(year).height / parseFloat(getComputedStyle(year).lineHeight),
+          ),
+          yearMuted: getComputedStyle(year).color,
+          placeLeft: box(place).left,
+          placeTop: box(place).top,
+          placeBottom: box(place).bottom,
+          roleLeft: box(role).left,
+          roleRight: box(role).right,
+          roleTop: box(role).top,
+          roleColor: getComputedStyle(role).color,
+          rowRight: box(row).right,
+          ink: getComputedStyle(document.body).color,
+        };
+      }),
+    );
+
+  for (const width of [1200, 421]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    for (const row of await layout()) {
+      expect(row.yearColumn).toBe(7.4);
+      expect(row.yearLines).toBe(1);
+      expect(row.yearMuted).not.toBe(row.ink);
+      // One line: the position on the right, in ink.
+      expect(Math.abs(row.roleTop - row.placeTop)).toBeLessThan(2);
+      expect(Math.abs(row.roleRight - row.rowRight)).toBeLessThan(1);
+      expect(row.roleColor).toBe(row.ink);
+    }
+  }
+  for (const width of [420, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    for (const row of await layout()) {
+      expect(row.yearColumn).toBe(7.4);
+      expect(row.yearLines).toBe(1);
+      // Under the place, lined up with it, muted like the year.
+      expect(row.roleTop).toBeGreaterThanOrEqual(row.placeBottom - 1);
+      expect(Math.abs(row.roleLeft - row.placeLeft)).toBeLessThan(1);
+      expect(row.roleColor).toBe(row.yearMuted);
+    }
+  }
 });

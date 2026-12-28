@@ -57,7 +57,7 @@ export const site: Site = {
     ],
     [
       { text: "I joined " },
-      { text: "021.trade", href: "https://021.trade" },
+      { text: "021 Trade", href: "https://021.trade" },
       {
         text: ", a stock brokerage, as a founding full stack engineer. I helped build its whole frontend from scratch and went on to lead the frontend team. On the backend, I've worked on the systems that process stock exchange data (NSE/BSE) and send live prices to every service that needs them.",
       },
@@ -77,9 +77,14 @@ export const site: Site = {
   ],
   jobs: [
     {
-      when: "2024",
+      when: "2024–present",
       place: { label: "021 Trade", href: "https://021.trade" },
       role: "Sr. software engineer",
+    },
+    {
+      when: "2026",
+      place: { label: "HyDRAULIC", href: "https://www.hydrau.lc" },
+      role: "Contract",
     },
     { when: "2023", place: { label: "Freelancing" }, role: "Freelancer" },
     { when: "2022", place: { label: "Qutrix" }, role: "Engineering intern" },

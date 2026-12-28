@@ -21,8 +21,14 @@ const nav = [
   { label: "Contact", href: "#contact" },
 ];
 
-// Year and place keep their width; on narrow phones the position wraps instead.
-const rows = "grid grid-cols-[auto_1fr] gap-x-5 gap-y-0.5 pb-3";
+// Work rows: three columns, the year muted in a fixed column that never
+// wraps (7.4em: the space after "2024–present" is the column's own), then
+// the place, then the position on the right. At 420px wide and below, the
+// position moves under the place, muted.
+const rows =
+  "grid grid-cols-[7.4em_minmax(0,1fr)] gap-y-0.5 pb-3 min-[421px]:grid-cols-[7.4em_minmax(0,1fr)_auto]";
+const position =
+  "col-start-2 text-mute min-[421px]:col-start-3 min-[421px]:pl-5 min-[421px]:text-right min-[421px]:text-ink";
 
 export default function Home() {
   const { owner } = site;
@@ -65,8 +71,8 @@ export default function Home() {
           <ul>
             {site.jobs.map(({ when, place, role }) => (
               <li key={`${when} ${place.label}`} className={rows}>
+                <span className="whitespace-nowrap text-mute">{when}</span>
                 <span>
-                  <span className="text-mute">{when} / </span>
                   {place.href ? (
                     <a href={place.href} className="hit">
                       {place.label}
@@ -75,7 +81,7 @@ export default function Home() {
                     place.label
                   )}
                 </span>
-                <span className="text-right">{role}</span>
+                <span className={position}>{role}</span>
               </li>
             ))}
           </ul>
