@@ -148,7 +148,6 @@ describe("the two film pieces", () => {
 class FakeAudio {
   static made = 0;
   currentTime = 0;
-  outputLatency = 0;
   destination = {};
   oscillators = 0;
   constructor() {

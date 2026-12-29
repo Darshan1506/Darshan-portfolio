@@ -30,14 +30,8 @@ type Written = {
   lo: Note[];
 };
 
-/** One note to play: when (beats), how long, pitch, which hand, and how loud (1 if left out). */
-export type Struck = {
-  b: number;
-  d: number;
-  n: number;
-  left: boolean;
-  v?: number;
-};
+/** One note to play: when (beats), how long, pitch, and which hand. */
+export type Struck = { b: number; d: number; n: number; left: boolean };
 
 export type Tune = {
   name: string;
@@ -358,7 +352,7 @@ export function createPlayer(hooks: PlayerHooks): Player {
     hooks.onNote(q.n);
     const f = frequencyOf(q.n);
     const t = ctx.currentTime;
-    const v = (q.left ? 0.07 : 0.12) * (q.v ?? 1);
+    const v = q.left ? 0.07 : 0.12;
     for (const [m, k, d] of [
       [1, 1, ring],
       [2.003, 0.35, ring * 0.6],
