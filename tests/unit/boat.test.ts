@@ -8,6 +8,8 @@ import {
   keysFrom,
   NO_KEYS,
   PIER_KEEP_OUT,
+  reachable,
+  restingHeading,
   startingBoat,
   stepBoat,
   stepWake,
@@ -24,6 +26,11 @@ import {
   toBridge,
   toView,
 } from "@/features/sea-link/engine/sea";
+
+/** Arriving (within 7 m of the goal), it is down to this speed, m/s. */
+const ARRIVAL_SPEED = 10;
+/** And it comes to rest within this many metres of the goal. */
+const STOP_WITHIN = 5;
 
 const views = [
   createView(1200 * 2, 400 * 2, 2),
@@ -126,7 +133,92 @@ describe("the boat", () => {
     };
     boat = stepBoat(boat, NO_KEYS, 0.06, view);
     expect(boat.v).toBeGreaterThan(0);
-    expect(boat.v).toBeLessThan(1.1);
+    // It gains 62% of the way to its speed per second, so a first step of
+    // 0.06 s is only a few per cent of it.
+    expect(boat.v).toBeLessThan(1.5);
+    for (let i = 0; i < 10; i++) boat = stepBoat(boat, NO_KEYS, 0.06, view);
+    expect(boat.v).toBeLessThan(15);
+  });
+
+  it("goes faster on long trips than on short ones", () => {
+    const view = views[0] as (typeof views)[number];
+    // Straight out across the water, away from us: 60 m, then 400 m.
+    const top = (metres: number) => {
+      const start = startingBoat(view);
+      let boat: Boat = {
+        ...start,
+        th: Math.PI / 2,
+        goal: [start.u, start.w + metres],
+      };
+      let fastest = 0;
+      for (let i = 0; i < 3000 && boat.goal; i++) {
+        boat = stepBoat(boat, NO_KEYS, 0.04, view);
+        fastest = Math.max(fastest, boat.v);
+      }
+      return fastest;
+    };
+    expect(top(400)).toBeGreaterThan(top(60) * 2);
+  });
+
+  it("eases off as it arrives, and stops close to where it was sent", () => {
+    const random = createRandom(7);
+    let arrivals = 0;
+    for (const view of views) {
+      for (let trip = 0; trip < 20; trip++) {
+        let boat = startingBoat(view);
+        const goal = goalAt(
+          view,
+          random() * view.W,
+          view.HY + 6 * view.D + random() * (view.H - view.HY - 6 * view.D),
+        );
+        boat = { ...boat, goal };
+        for (let i = 0; i < 3000 && boat.goal; i++) {
+          boat = stepBoat(boat, NO_KEYS, 0.04, view);
+        }
+        const target = reachable(view, goal);
+        const gap = Math.hypot(boat.u - target[0], boat.w - target[1]);
+        // Some goals can't be reached (behind a pier, say); it gives up on
+        // those. On arrival it has already slowed right down.
+        if (gap < 7) {
+          arrivals++;
+          expect(boat.v).toBeLessThan(ARRIVAL_SPEED);
+          // Then it coasts to a stop close by, not far past.
+          for (let i = 0; i < 500; i++) {
+            boat = stepBoat(boat, NO_KEYS, 0.04, view);
+          }
+          expect(
+            Math.hypot(boat.u - target[0], boat.w - target[1]),
+          ).toBeLessThan(STOP_WITHIN);
+        }
+      }
+    }
+    expect(arrivals).toBeGreaterThan(40);
+  });
+
+  it("always settles side-on, whichever way it was heading", () => {
+    for (const view of views) {
+      for (let k = 0; k < 24; k++) {
+        const heading = (k / 24) * Math.PI * 2 - Math.PI;
+        let boat: Boat = { ...startingBoat(view), th: heading };
+        for (let i = 0; i < 400; i++)
+          boat = stepBoat(boat, NO_KEYS, 0.04, view);
+        // Nearly side-on (8 degrees off), never end-on.
+        const side = Math.abs(Math.sin(boat.th));
+        expect(Math.abs(Math.cos(boat.th))).toBeGreaterThan(0.98);
+        expect(side).toBeLessThan(0.2);
+        // Bow still the way it was going: right stays right, left stays left.
+        if (Math.abs(Math.cos(heading)) > 0.05) {
+          expect(Math.sign(Math.cos(boat.th))).toBe(
+            Math.sign(Math.cos(heading)),
+          );
+        }
+        const off = boat.th - restingHeading(boat.th);
+        expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeLessThan(
+          0.02,
+        );
+        expect(isMoving(boat, [])).toBe(false);
+      }
+    }
   });
 
   it("goes right while the right arrow is held", () => {
@@ -151,7 +243,9 @@ describe("the boat", () => {
     for (const seed of [1, 2, 3, 11]) {
       voyage(seed, (boat, view) => {
         expect(boat.w).toBeGreaterThanOrEqual(nearestWater(view) - 1e-9);
-        expect(boat.w).toBeLessThanOrEqual(FAR + 1e-9);
+        // A pier near the far limit can nudge it a hair further, as in
+        // the design.
+        expect(boat.w).toBeLessThanOrEqual(FAR + 1);
         expect(Math.abs(boat.u)).toBeLessThanOrEqual(
           halfWidthAt(view, boat.w) + 1e-9,
         );
@@ -170,8 +264,10 @@ describe("the boat", () => {
 
   it("is pushed out of a pier it is placed in, and slowed", () => {
     const view = views[0] as (typeof views)[number];
-    const p = -300;
-    const [u, w] = toView(p, LANE + bend(p) + 2);
+    // The pier under the far carriageway at -250 m: the nearest pier within
+    // the boat's reach (760 m out, inside the visible width).
+    const p = -250;
+    const [u, w] = toView(p, -LANE + bend(p) + 2);
     const boat: Boat = { u, w, th: 0, v: 10, roll: 0, goal: null };
     const next = stepBoat(boat, NO_KEYS, 0, view);
     expect(clearance(next)).toBeGreaterThanOrEqual(1 - 1e-9);
@@ -213,7 +309,8 @@ describe("the boat", () => {
 describe("the wake", () => {
   it("is left only while under way, and fades within five seconds", () => {
     const view = views[0] as (typeof views)[number];
-    const boat = startingBoat(view);
+    // At rest and already side-on.
+    const boat = { ...startingBoat(view), th: restingHeading(0) };
     expect(stepWake([], boat, 0.04)).toEqual([]);
 
     let wake: WakePoint[] = [];

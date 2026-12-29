@@ -12,8 +12,8 @@ import {
   type View,
 } from "./projection";
 
-/** The farthest the boat sails, in metres. */
-export const FAR = 1000;
+/** The farthest the boat sails, in metres: it stays visible behind the bridge. */
+export const FAR = 760;
 
 /** A point u, w on the water, z metres up, in device pixels. */
 export function onWater(view: View, u: number, w: number, z: number): Point {

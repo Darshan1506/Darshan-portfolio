@@ -87,7 +87,10 @@ export function startingBoat(view: View): Boat {
   return {
     u: (-Math.min(view.W * 0.27, view.H * 0.8) * w) / view.F,
     w,
-    th: 0,
+    // Already at rest, side-on. (The design starts it at 0 and lets it swing
+    // round in the first seconds, which would move the scene on load even
+    // with reduced motion; this is where that swing ends.)
+    th: restingHeading(0),
     v: 0,
     roll: 0,
     goal: null,
@@ -114,6 +117,13 @@ export function reachable(view: View, [gu, gw]: Point): Point {
   const clear = keepClear(x, y);
   return toView(clear.x, clear.y);
 }
+
+/**
+ * The heading it settles on at rest: nearly side-on, bow still pointing the
+ * way it was going (right, or left).
+ */
+export const restingHeading = (th: number): number =>
+  Math.cos(th) >= 0 ? 0.14 : Math.PI - 0.14;
 
 /** The shortest signed turn from heading a to heading b. */
 const turn = (a: number, b: number) =>
@@ -174,20 +184,34 @@ export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
   let push = 0;
   let steer = 0;
   let before = Infinity;
+  // How far it still has to go: it eases off as it arrives.
+  let gap = Infinity;
   if (goal) {
     const du = goal[0] - u;
     const dw = goal[1] - w;
     const d = Math.hypot(du, dw);
     before = d;
+    gap = d;
     if (d < 7) goal = null;
     else {
       const e = turn(th, Math.atan2(dw, du));
       steer = clamp(e * 1.6, -1, 1);
-      push = Math.min(1, d / 45) * (0.35 + 0.65 * Math.max(0, Math.cos(e)));
+      // Faster on long trips: past 120 m it pushes up to 2.6 times harder.
+      push =
+        Math.min(1, d / 45) *
+        (1 + Math.min(1.6, Math.max(0, d - 120) / 160)) *
+        (0.35 + 0.65 * Math.max(0, Math.cos(e)));
     }
   }
-  v += (push * 17 - v * 0.62) * dt;
+  // Slow to gain speed, quicker to shed it, and never faster than 0.7 m/s
+  // for each metre still to go, so it stops close to where it was sent.
+  const want = Math.min(push * 27.4, gap * 0.7);
+  v += (want - v) * (want < v ? 1.6 : 0.62) * dt;
   th += steer * dt * (0.55 + Math.min(1, v / 12) * 0.75);
+  // At rest it swings round to show its side, so it never ends up end-on,
+  // as a thin line.
+  if (!goal && v < 5)
+    th += turn(th, restingHeading(th)) * Math.min(1, dt * 1.1);
   roll += (-steer * Math.min(1, v / 14) * 0.26 - roll) * Math.min(1, dt * 2.2);
   u += Math.cos(th) * v * dt;
   w += Math.sin(th) * v * dt;
@@ -224,9 +248,15 @@ export function stepBoat(boat: Boat, keys: Keys, dt: number, view: View): Boat {
   return { u, w, th, v, roll, goal, stall };
 }
 
-/** True while anything still moves: sailing, drifting or a wake fading. */
+/** True while anything still moves: sailing, drifting, swinging round to
+ * rest side-on, or a wake fading. */
 export function isMoving(boat: Boat, wake: WakePoint[]): boolean {
-  return boat.goal !== null || boat.v > 0.15 || wake.length > 0;
+  return (
+    boat.goal !== null ||
+    Math.abs(turn(boat.th, restingHeading(boat.th))) > 0.02 ||
+    boat.v > 0.15 ||
+    wake.length > 0
+  );
 }
 
 const WAKE_LIFE = 5;
