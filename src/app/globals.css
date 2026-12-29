@@ -33,6 +33,7 @@
     --bg: #fff;
     --ink: #151515;
     --mute: #6b6b6b;
+    --tile: #f5f5f4;
     --line: #dededc;
     --orb: #ffc83d;
     color-scheme: light;
@@ -41,6 +42,7 @@
     --bg: #fff6f2;
     --ink: #2a1a1c;
     --mute: #7c6163;
+    --tile: #fdebe4;
     --line: #ecd3ca;
     --orb: #ff8a66;
   }
@@ -48,6 +50,7 @@
     --bg: #fdeee0;
     --ink: #2e1a14;
     --mute: #7d5a49;
+    --tile: #fae0ca;
     --line: #e8c6aa;
     --orb: #ee5a2f;
   }
@@ -55,6 +58,7 @@
     --bg: #121214;
     --ink: #ededea;
     --mute: #9c9c9a;
+    --tile: #1c1c1f;
     --line: #36363a;
     --orb: #e9e6d8;
     color-scheme: dark;

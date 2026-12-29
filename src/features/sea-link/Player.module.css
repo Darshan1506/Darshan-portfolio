@@ -1,0 +1,254 @@
+/* The player rests as a small pill and opens leftwards from where it sits.
+   Only clip-path, transform, opacity and filter move, so nothing around it
+   shifts. Ported from the approved design: the reference's ids are classes
+   here, and its .open and .on states are [data-open] and [data-on]. */
+.tune {
+  --w: 240px;
+  --rest: 68px;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  z-index: 2;
+  width: var(--rest);
+  height: 44px;
+  margin-left: auto;
+}
+.pill {
+  position: absolute;
+  right: 0;
+  top: 3px;
+  width: var(--w);
+  height: 38px;
+  color: var(--ink);
+  background: var(--tile);
+  clip-path: inset(0 0 0 calc(var(--w) - var(--rest)) round 19px);
+  transition:
+    clip-path 0.28s var(--out) 0.06s,
+    background 0.5s;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.art {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  width: 26px;
+  height: 26px;
+  transform: translateX(calc(var(--w) - var(--rest)));
+  transition: transform 0.28s var(--out) 0.06s;
+  transition-property: transform, scale;
+}
+.art svg {
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+/* The cover and name being swapped: absolutely placed, so old and new overlap. */
+.art > span {
+  position: absolute;
+  inset: 0;
+}
+.title {
+  position: absolute;
+  left: 43px;
+  top: 0;
+  width: 106px;
+  height: 38px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 38px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    opacity 0.12s,
+    transform 0.28s var(--out);
+}
+.title span {
+  position: absolute;
+  left: 0;
+}
+.ctl {
+  position: absolute;
+  right: 5px;
+  top: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.ctl button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: var(--mute);
+  opacity: 0;
+  transform: scale(0.9);
+  filter: blur(3px);
+  transition:
+    opacity 0.12s,
+    transform 0.16s var(--out),
+    filter 0.12s,
+    color 0.15s;
+}
+.ctl .go {
+  width: 32px;
+  color: var(--ink);
+}
+.ctl button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+.ctl svg,
+.eq svg {
+  grid-area: 1 / 1;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pill .f {
+  fill: currentColor;
+}
+.go .ring {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.6;
+  transform: rotate(-90deg);
+}
+.go .ring circle {
+  stroke: var(--line);
+}
+.go .ring .arc {
+  stroke: var(--ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: var(--left, 1);
+}
+.go .ip,
+.go .is {
+  transition:
+    opacity 0.16s,
+    transform 0.2s var(--out),
+    filter 0.16s;
+}
+.go .is,
+.tune[data-on] .go .ip {
+  opacity: 0;
+  transform: scale(0.5);
+  filter: blur(3px);
+}
+.tune[data-on] .go .is {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.eq {
+  pointer-events: none;
+  position: absolute;
+  right: 11px;
+  top: 11px;
+  width: 17px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition:
+    opacity 0.14s 0.08s,
+    transform 0.2s var(--out) 0.06s;
+}
+.eq svg {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 0.16s,
+    transform 0.2s var(--out);
+}
+.eq i {
+  width: 2.5px;
+  height: 16px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.18);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.tune[data-on] .eq svg {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.tune[data-on] .eq i {
+  opacity: 1;
+}
+.tune[data-open] .pill {
+  clip-path: inset(0 0 0 0 round 19px);
+  transition:
+    clip-path 0.28s var(--out),
+    background 0.5s;
+}
+.tune[data-open] .art {
+  transform: none;
+  transition: transform 0.28s var(--out);
+  transition-property: transform, scale;
+}
+.tune[data-open] .title {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.18s 0.06s,
+    transform 0.28s var(--out) 0.04s;
+}
+.tune[data-open] .ctl {
+  pointer-events: auto;
+}
+.tune[data-open] .ctl button {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 0.18s,
+    transform 0.16s var(--out),
+    filter 0.18s,
+    color 0.15s;
+}
+.tune[data-open] .ctl button:nth-child(1) {
+  transition-delay: 0.08s, 0s, 0.08s, 0s;
+}
+.tune[data-open] .ctl button:nth-child(2) {
+  transition-delay: 0.05s, 0s, 0.05s, 0s;
+}
+.tune[data-open] .ctl button:nth-child(3) {
+  transition-delay: 0.02s, 0s, 0.02s, 0s;
+}
+.tune[data-open] .eq {
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity 0.08s,
+    transform 0.2s var(--out);
+}
+.tune[data-open] .ctl button:active {
+  transform: scale(0.9);
+}
+.tune:not([data-open]) .pill:active .art {
+  scale: 0.94;
+}
+@media (hover: hover) {
+  .tune[data-open] .ctl button:hover {
+    color: var(--ink);
+  }
+}
+
+/* The covers, kept out of sight: the player shows copies of them. */
+.covers {
+  display: none;
+}

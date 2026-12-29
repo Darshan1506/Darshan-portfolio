@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { formatHour, mumbaiHour, skyAt } from "@/lib/time";
 import { mount, type SeaLinkScene, SLIDER_MAX } from "./engine";
+import { Player } from "./Player";
 import styles from "./SeaLink.module.css";
 
 const LIVE_REFRESH_MS = 20_000;
@@ -34,7 +35,8 @@ export function SeaLink() {
       sliderRef.current.value = String(hour);
       sliderRef.current.setAttribute("aria-valuetext", text);
     }
-    nowRef.current?.classList.toggle("invisible", liveRef.current);
+    // "Back to now" only once the slider has moved away from now.
+    if (nowRef.current) nowRef.current.hidden = liveRef.current;
   }
 
   function goLive() {
@@ -126,16 +128,13 @@ export function SeaLink() {
             Mumbai
           </span>
         </span>
-        {/* Hidden until the opening ends untouched (see onOpening). */}
-        <span ref={hintRef} className={`${styles.hint} ${styles.used}`}>
-          Tap the water to sail, touch the cables to play
-        </span>
         <button
           ref={nowRef}
           type="button"
+          hidden
           // Above the slider, which overlaps this row by 8px: the whole
           // button stays tappable.
-          className="invisible relative p-0 underline underline-offset-4"
+          className={`${styles.now} relative p-0 underline underline-offset-4`}
           onClick={() => {
             goLive();
             // The button hides itself: keep keyboard focus on the slider.
@@ -144,6 +143,11 @@ export function SeaLink() {
         >
           Back to now
         </button>
+        {/* Hidden until the opening ends untouched (see onOpening). */}
+        <span ref={hintRef} className={`${styles.hint} ${styles.used}`}>
+          Tap the water to sail, touch the cables to play
+        </span>
+        <Player scene={sceneRef} />
       </div>
     </div>
   );

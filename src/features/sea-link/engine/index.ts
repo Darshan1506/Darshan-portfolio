@@ -36,6 +36,7 @@ import { addRing, ageRings, hoverRingDue, hoverStrength } from "./ripples";
 import type { Scene } from "./scene";
 import { distanceAt, isWater } from "./sea";
 import { orbPosition, type Track } from "./sky";
+import type { Instrument } from "./tunes";
 import { createWorld } from "./world";
 
 export { SLIDER_MAX, THUMB_SIZE } from "./sky";
@@ -84,6 +85,12 @@ export type SeaLinkScene = {
   pluck(x: number, y: number): boolean;
   /** The arrow keys held down, by KeyboardEvent.key: the boat steers by them. */
   setKeys(keys: Iterable<string>): void;
+  /**
+   * The bridge as an instrument, for the music player: the scene's one
+   * AudioContext (made on the first call, so call it only from play), cables
+   * that ring silently, and "touched", since play counts as using the scene.
+   */
+  instrument(): Instrument;
   resize(): void;
   destroy(): void;
 };
@@ -624,6 +631,24 @@ export function mount(
     },
     setKeys(keys) {
       if (!scene.destroyed) setKeys(keys);
+    },
+    instrument() {
+      return {
+        audio() {
+          if (scene.destroyed) throw new Error("The scene has gone");
+          scene.audio ??= new AudioContext();
+          if (scene.audio.state !== "running") resumeAudio();
+          return scene.audio;
+        },
+        ring(side, i) {
+          if (scene.destroyed) return;
+          scene.plucks = addPluck(scene.plucks, { s: side, i });
+          updateLoop();
+        },
+        touched() {
+          if (!scene.destroyed) firstUse();
+        },
+      };
     },
     resize: render,
     destroy() {

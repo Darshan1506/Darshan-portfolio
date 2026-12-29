@@ -28,8 +28,18 @@ canvas.view:focus-visible {
   outline-offset: -6px;
 }
 
+/* Beside the time, once the slider has moved away from now. */
+.now {
+  margin-left: 18px;
+  transition: opacity 0.15s;
+}
+.now[hidden] {
+  display: none;
+}
+
 /* How to play, until the visitor first does. */
 .hint {
+  margin-inline: auto;
   transition: opacity 0.6s;
 }
 .hint.used {
@@ -39,11 +49,25 @@ canvas.view:focus-visible {
   .clock {
     flex-wrap: wrap;
   }
+  .now {
+    margin-left: 14px;
+  }
+  /* The open player reaches over "Back to now": hide it meanwhile. */
+  .sea:has([data-open]) .now {
+    opacity: 0;
+    pointer-events: none;
+  }
   .hint {
     order: 3;
     width: 100%;
+    margin: 0;
     padding-bottom: 6px;
   }
+}
+
+/* Without a scene to play on, there is no player. */
+.sea[data-failed] [data-player] {
+  display: none;
 }
 
 @keyframes show {
