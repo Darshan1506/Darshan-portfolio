@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 Lasting rules for this repository, taken from `docs/BRIEF-5.md` (which replaces the earlier briefs). The brief is the full specification. `docs/reference-5.html` is the approved design: the owner's content, the Sea Link interaction, its opening and music player, and his living portrait. Where the brief says `reference.html`, read `reference-5.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
 
-The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX. He also added his own recording, "My music", as the player's fifth tune.
+The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX. In the music player he replaced Ode to Joy with two pieces films made famous: Strauss's "Also sprach Zarathustra" (2001: A Space Odyssey) and Wagner's "Ride of the Valkyries" (Apocalypse Now).
 
 ### Design and content
 
@@ -80,8 +80,7 @@ The owner has since changed the content, and his changes win over the brief and 
 ### Music player
 
 - A pill at the right of the clock row: folded 68 × 38 (cover and play icon, or four bars while playing), open 240 × 38. Port the reference's CSS, sizes, durations and easings exactly; animate only clip-path, transform, scale, opacity, filter and colour.
-- Tunes, in order: Slow orbit, Ode to Joy, Symphony No. 5 and Für Elise (notes ported exactly), then "My music". Every note rings a real cable: low notes the long ones, the left hand the left side. Don't add other songs or recordings.
-- "My music" is the owner's own recording: on the site, its first half with a smooth fade (`public/music/my-music.m4a`, made by `scripts/my-music-trim.mjs`), fetched only when played. Its beats are found ahead of time by `scripts/my-music-beats.mjs` into `engine/my-music.ts` and ring the cables in time with what is heard; rerun the script if the recording changes.
+- Tunes, in order: Slow orbit, Symphony No. 5 and Für Elise (notes ported exactly from the reference), then "Zarathustra" (Strauss) and "Valkyries" (Wagner), short arrangements written for this site; the Valkyries' melody is taken note for note from a public B minor arrangement. Every note rings a real cable: low notes the long ones, the left hand the left side, a chord's notes all at once. Don't add other songs, and no audio files: every tune is notes the site plays itself. Only out-of-copyright music: no film scores, pop songs or covers of them.
 - Notes and playback in `engine/tunes.ts` (no React); the pill in `Player.tsx`, all state through refs. Timers, listeners, the animation frame and the sound are cleaned up on unmount, also under Strict Mode.
 - Its buttons keep the design's 28 × 38 (32 for play): the one exception to the 44px rule, at the owner's request. WCAG AA asks for 24px.
 - "Back to now" sits beside the Mumbai time and shows only after the slider has moved.

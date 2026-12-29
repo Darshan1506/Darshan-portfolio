@@ -5,18 +5,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { collectErrors } from "./helpers";
 
-/** Counts AudioContexts and bar jumps, and keeps the recording's element. */
+/** Counts AudioContexts and bar jumps. */
 const watch = (page: Page) =>
   page.addInitScript(() => {
     const w = window as unknown as {
       audioContexts: number;
       jumps: number;
-      media: HTMLMediaElement | null;
       AudioContext: typeof AudioContext;
     };
     w.audioContexts = 0;
     w.jumps = 0;
-    w.media = null;
     const Original = w.AudioContext;
     w.AudioContext = class extends Original {
       constructor(...args: ConstructorParameters<typeof AudioContext>) {
@@ -28,11 +26,6 @@ const watch = (page: Page) =>
     Element.prototype.animate = function (...args) {
       if (this.tagName === "I") w.jumps++;
       return animate.apply(this, args);
-    };
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      w.media = this;
-      return play.call(this);
     };
   });
 const read = <K extends "audioContexts" | "jumps">(page: Page, key: K) =>
@@ -133,16 +126,16 @@ test("next and previous move through the tunes, and previous restarts after 3 s"
   await open(page);
   await hover(page);
   await button(page, "Next tune").click();
-  await expect(name(page)).toHaveText("Ode to Joy");
-  await expect(pill(page)).toHaveAttribute("title", "Ode to Joy, Beethoven");
+  await expect(name(page)).toHaveText("Symphony No. 5");
+  await expect(pill(page)).toHaveAttribute(
+    "title",
+    "Symphony No. 5, Beethoven",
+  );
   await button(page, "Previous tune").click();
   await expect(name(page)).toHaveText("Slow orbit");
   await button(page, "Previous tune").click();
-  await expect(name(page)).toHaveText("My music");
-  await expect(pill(page)).toHaveAttribute(
-    "title",
-    "My music, Darshan Rajpurohit",
-  );
+  await expect(name(page)).toHaveText("Valkyries");
+  await expect(pill(page)).toHaveAttribute("title", "Valkyries, Wagner");
   await button(page, "Next tune").click();
   await expect(name(page)).toHaveText("Slow orbit");
 
@@ -153,7 +146,7 @@ test("next and previous move through the tunes, and previous restarts after 3 s"
   await expect(name(page)).toHaveText("Slow orbit");
   await expect(player(page)).toHaveAttribute("data-on", "");
   await button(page, "Previous tune").click();
-  await expect(name(page)).toHaveText("My music");
+  await expect(name(page)).toHaveText("Valkyries");
 });
 
 test("pressing next quickly leaves one name and one cover", async ({
@@ -163,38 +156,38 @@ test("pressing next quickly leaves one name and one cover", async ({
   await hover(page);
   const next = button(page, "Next tune");
   for (let i = 0; i < 7; i++) await next.click({ delay: 5 });
-  await expect(name(page)).toHaveText("Symphony No. 5");
+  await expect(name(page)).toHaveText("Für Elise");
   await expect(name(page).locator("span")).toHaveCount(1);
   await expect(pill(page).locator("[aria-hidden] > span > svg")).toHaveCount(1);
 });
 
-test("My music, the owner's own, loads only when played and plays", async ({
+test("the two film pieces play as notes on the cables: no audio file", async ({
   page,
 }) => {
-  const music: string[] = [];
+  const fetched: string[] = [];
   page.on("request", (r) => {
-    if (r.url().includes("/music/")) music.push(r.url());
+    if (/\.(m4a|mp3|wav|ogg|aac|mid)$/.test(new URL(r.url()).pathname)) {
+      fetched.push(r.url());
+    }
   });
   await open(page);
   await hover(page);
   await button(page, "Previous tune").click();
-  await expect(name(page)).toHaveText("My music");
-  await page.waitForTimeout(500);
-  expect(music).toEqual([]);
-
+  await button(page, "Previous tune").click();
+  await expect(name(page)).toHaveText("Zarathustra");
+  await expect(pill(page)).toHaveAttribute("title", "Zarathustra, Strauss");
   await button(page, "Play").click();
-  await expect.poll(() => music.length).toBeGreaterThan(0);
-  expect(music[0]).toMatch(/\/music\/my-music\.m4a$/);
-  const playing = () =>
-    page.evaluate(() => {
-      const m = (window as unknown as { media: HTMLMediaElement | null }).media;
-      return m ? m.currentTime : 0;
-    });
-  await expect.poll(playing, { timeout: 10_000 }).toBeGreaterThan(0.5);
-  // Its beats ring the cables.
+  await expect(player(page)).toHaveAttribute("data-on", "");
+  // The low C sounds at once; the fanfare follows.
   await expect.poll(() => read(page, "jumps")).toBeGreaterThan(0);
+  await button(page, "Next tune").click();
+  await expect(name(page)).toHaveText("Valkyries");
+  const before = await read(page, "jumps");
+  await expect.poll(() => read(page, "jumps")).toBeGreaterThan(before + 3);
+  expect(await read(page, "audioContexts")).toBe(1);
   await button(page, "Pause").click();
   await expect(player(page)).not.toHaveAttribute("data-on");
+  expect(fetched).toEqual([]);
 });
 
 test("pressing play counts as touching the scene: no opening, no hint", async ({
@@ -290,7 +283,7 @@ test.describe("with reduced motion", () => {
     await page.waitForTimeout(1500);
     expect(await read(page, "jumps")).toBe(0);
     await button(page, "Next tune").click();
-    await expect(name(page)).toHaveText("Ode to Joy");
+    await expect(name(page)).toHaveText("Symphony No. 5");
     await expect(name(page).locator("span")).toHaveCount(1);
   });
 });

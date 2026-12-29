@@ -5,12 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CABLES_PER_SIDE } from "@/features/sea-link/engine/bridge";
 import {
-  MY_MUSIC_BEATS,
-  MY_MUSIC_TEMPO,
-} from "@/features/sea-link/engine/my-music";
-import {
   barFor,
-  beatAfter,
   cableFor,
   createPlayer,
   createTunes,
@@ -18,25 +13,22 @@ import {
   type Instrument,
 } from "@/features/sea-link/engine/tunes";
 
-const tunes = createTunes("Darshan Rajpurohit");
+const tunes = createTunes();
 
 describe("the tunes", () => {
-  it("are, in order, the four from the design and then My music", () => {
+  it("are, in order, three from the design and then the two film pieces", () => {
     expect(tunes.map((t) => [t.name, t.by])).toEqual([
       ["Slow orbit", "Original"],
-      ["Ode to Joy", "Beethoven"],
       ["Symphony No. 5", "Beethoven"],
       ["Für Elise", "Beethoven"],
-      ["My music", "Darshan Rajpurohit"],
+      ["Zarathustra", "Strauss"],
+      ["Valkyries", "Wagner"],
     ]);
   });
 
   it("every note of every tune maps to a real cable, without clamping", () => {
     for (const t of tunes) {
-      const notes =
-        t.kind === "notes"
-          ? t.notes.map((q) => q.n)
-          : t.beats.map(([, n]) => n);
+      const notes = t.notes.map((q) => q.n);
       expect(notes.length).toBeGreaterThan(10);
       for (const n of notes) {
         // A2 to F6: the notes the 33 cables span.
@@ -61,12 +53,11 @@ describe("the tunes", () => {
   });
 
   it("are ported exactly: lengths in beats, tempo and ring", () => {
-    const written = tunes.filter((t) => t.kind === "notes");
+    const written = tunes.slice(0, 3);
     expect(
       written.map((t) => [t.name, t.end, t.notes.length, t.beat, t.ring]),
     ).toEqual([
       ["Slow orbit", 35.75, 91, 0.56, 3.4],
-      ["Ode to Joy", 33, 46, 0.42, 1.8],
       ["Symphony No. 5", 92, 64, 0.16, 1.5],
       ["Für Elise", 50, 53, 0.2, 1.9],
     ]);
@@ -74,7 +65,7 @@ describe("the tunes", () => {
 
   it("the left hand plays the left side, the melody the right", () => {
     const orbit = tunes[0];
-    if (orbit?.kind !== "notes") throw new Error("Slow orbit has notes");
+    if (!orbit) throw new Error("no Slow orbit");
     expect(orbit.notes.filter((q) => !q.left)[0]).toEqual({
       b: 0,
       d: 1.5,
@@ -99,55 +90,56 @@ describe("the tunes", () => {
   });
 });
 
-describe("My music's beats", () => {
-  it("run in time order through the recording (67 s, its first half)", () => {
-    const times = MY_MUSIC_BEATS.map(([t]) => t);
-    for (let i = 1; i < times.length; i++) {
-      expect(times[i]).toBeGreaterThanOrEqual(times[i - 1] as number);
-    }
-    expect(times[0]).toBeGreaterThanOrEqual(0);
-    expect(times.at(-1)).toBeLessThan(67);
-  });
+describe("the two film pieces", () => {
+  const [sunrise, valkyries] = tunes.slice(3);
+  if (!sunrise || !valkyries) throw new Error("missing");
 
-  it("keep the song's pulse: rings a beat, half a beat or two beats apart", () => {
-    // About 96 beats a minute: one every 0.63 s.
-    expect(MY_MUSIC_TEMPO).toBeGreaterThan(90);
-    expect(MY_MUSIC_TEMPO).toBeLessThan(100);
-    const beat = 60 / MY_MUSIC_TEMPO;
-    const times = [...new Set(MY_MUSIC_BEATS.map(([t]) => t))];
-    // One ring a beat, more or less, from the start to the fade.
-    expect(times.length / 67).toBeGreaterThan(1.2);
-    expect(times.length / 67).toBeLessThan(2.5);
-    expect(times[0]).toBeLessThan(1);
-    for (let i = 1; i < times.length; i++) {
-      const gap = (times[i] as number) - (times[i - 1] as number);
-      // Each ring snaps to the hit itself, so allow a little either side.
-      const off = Math.min(
-        ...[0.5, 1, 2].map((k) => Math.abs(gap - k * beat) / (k * beat)),
+  it("both hands end together, with nothing left hanging", () => {
+    for (const t of [sunrise, valkyries]) {
+      const ends = [true, false].map((left) =>
+        Math.max(
+          ...t.notes.filter((q) => q.left === left).map((q) => q.b + q.d),
+        ),
       );
-      expect(off).toBeLessThan(0.15);
+      expect(ends[0]).toBe(ends[1]);
+      expect(t.end).toBe(ends[0]);
     }
+    expect([sunrise.end, valkyries.end]).toEqual([74, 91]);
   });
 
-  it("fall silent as the music fades out, from about 60 s", () => {
-    const last = MY_MUSIC_BEATS.at(-1)?.[0] ?? 0;
-    expect(last).toBeGreaterThan(60);
-    expect(last).toBeLessThan(65);
+  it("Zarathustra: C, G, C three times, major then minor, minor then major, then C major", () => {
+    const hi = sunrise.notes.filter((q) => !q.left);
+    const at = (b: number) =>
+      hi
+        .filter((q) => q.b === b)
+        .map((q) => q.n)
+        .sort((x, y) => x - y);
+    for (const start of [8, 29, 50]) {
+      expect([at(start), at(start + 2), at(start + 4)]).toEqual([
+        [60],
+        [67],
+        [72],
+      ]);
+    }
+    expect(at(16)).toContain(76);
+    expect(at(17)).toContain(75);
+    expect(at(37)).toContain(75);
+    expect(at(38)).toContain(76);
+    expect(at(66)).toEqual([64, 67, 72, 84]);
+    // The timpani between: C and G, back and forth.
+    const drums = sunrise.notes.filter((q) => q.left && q.b >= 20 && q.b < 29);
+    expect(drums.map((q) => q.n)).toEqual([48, 55, 48, 55, 48, 55, 48, 55, 48]);
   });
 
-  it("are found from any point, for a start or a jump back", () => {
-    const beats = [
-      [0.5, 50],
-      [1, 60],
-      [1, 70],
-      [2, 80],
-    ] as const;
-    expect(beatAfter(beats, 0)).toBe(0);
-    expect(beatAfter(beats, 0.5)).toBe(0);
-    expect(beatAfter(beats, 0.6)).toBe(1);
-    expect(beatAfter(beats, 1)).toBe(1);
-    expect(beatAfter(beats, 1.5)).toBe(3);
-    expect(beatAfter(beats, 9)).toBe(4);
+  it("Valkyries: the theme climbs B minor, then D major, to C sharp and resolves on B", () => {
+    const melody = valkyries.notes.filter((q) => !q.left).map((q) => q.n);
+    expect(melody.slice(0, 6)).toEqual([66, 71, 66, 71, 74, 71]);
+    expect(Math.max(...melody)).toBe(85);
+    expect(melody.slice(-2)).toEqual([82, 83]);
+    // In 9/8: every bar of the gallop is nine eighths, after a one-eighth pickup.
+    const bass = valkyries.notes.filter((q) => q.left);
+    expect(bass[0]?.b).toBe(1);
+    for (const q of bass) expect((q.b - 1) % 3).toBe(0);
   });
 });
 
@@ -186,34 +178,6 @@ class FakeAudio {
       stop() {},
     };
   }
-  createMediaElementSource() {
-    return { connect: (node: unknown) => node };
-  }
-}
-
-class FakeMedia {
-  static all: FakeMedia[] = [];
-  src = "";
-  preload = "";
-  currentTime = 0;
-  duration = 125;
-  ended = false;
-  paused = true;
-  listeners: Record<string, () => void> = {};
-  constructor() {
-    FakeMedia.all.push(this);
-  }
-  play() {
-    this.paused = false;
-    return Promise.resolve();
-  }
-  pause() {
-    this.paused = true;
-  }
-  addEventListener(type: string, fn: () => void) {
-    this.listeners[type] = fn;
-  }
-  removeAttribute() {}
 }
 
 let audio: FakeAudio | null;
@@ -234,7 +198,7 @@ const instrument = (): Instrument => ({
 });
 
 const start = (withScene = true) =>
-  createPlayer("Darshan Rajpurohit", {
+  createPlayer({
     instrument: () => (withScene ? instrument() : null),
     onChange: (dir) => changes.push(dir),
     onNote: (n) => notes.push(n),
@@ -242,9 +206,7 @@ const start = (withScene = true) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal("Audio", FakeMedia);
   FakeAudio.made = 0;
-  FakeMedia.all = [];
   audio = null;
   rings = [];
   touched = 0;
@@ -343,81 +305,42 @@ describe("the player", () => {
     const player = start();
     player.next();
     player.next();
-    player.next();
     expect(player.tunes[player.current()]?.name).toBe("Für Elise");
     player.play();
     // Für Elise: 50 beats of 0.2 s, then a 1.1 s pause.
     vi.advanceTimersByTime(50 * 200 + 1099);
     expect(player.tunes[player.current()]?.name).toBe("Für Elise");
     vi.advanceTimersByTime(1);
-    expect(player.tunes[player.current()]?.name).toBe("My music");
+    expect(player.tunes[player.current()]?.name).toBe("Zarathustra");
     expect(player.playing()).toBe(true);
-    expect(FakeMedia.all).toHaveLength(1);
-    expect(FakeMedia.all[0]?.src).toBe("/music/my-music.m4a");
 
-    // My music ends: back to the first tune, stopped.
-    FakeMedia.all[0]?.listeners.ended?.();
+    // Zarathustra ends, then the Valkyries: back to the first tune, stopped.
+    for (const i of [3, 4]) {
+      const t = player.tunes[i];
+      if (!t) throw new Error("missing");
+      expect(player.current()).toBe(i);
+      vi.advanceTimersByTime(80 + t.end * t.beat * 1000 + 1100);
+    }
     expect(player.current()).toBe(0);
     expect(player.playing()).toBe(false);
   });
 
-  it("My music is fetched only when played, and its beats ring the cables as they are heard", () => {
+  it("strikes every note of a chord at once, each on its own cable", () => {
     const player = start();
     player.previous();
-    expect(player.tunes[player.current()]?.name).toBe("My music");
-    expect(FakeMedia.all).toHaveLength(0);
-    player.play();
-    const media = FakeMedia.all[0];
-    if (!media || !audio) throw new Error("no recording");
-    expect(media.paused).toBe(false);
-    // No written notes: the recording makes the sound.
-    expect(audio.oscillators).toBe(0);
-
-    const upTo = (t: number) => MY_MUSIC_BEATS.filter(([at]) => at <= t).length;
-    media.currentTime = 0;
-    player.listen();
-    media.currentTime = 10;
-    player.listen();
-    // Beats long gone when drawing resumes are let go: only the last 0.25 s ring.
-    const recent = upTo(10) - MY_MUSIC_BEATS.filter(([at]) => at < 9.75).length;
-    expect(rings.length).toBe(upTo(0) + recent);
-    rings = [];
-    for (let t = 10; t <= 20; t += 1 / 60) {
-      media.currentTime = t;
-      player.listen();
-    }
-    expect(rings.length).toBe(upTo(20) - upTo(10));
-    // Each rings its own cable: low on the left, high on the right.
-    for (const [side, i] of rings) {
-      expect(side === -1 ? i : 32 - i).toBeGreaterThanOrEqual(0);
-    }
-    expect(player.progress()).toBeCloseTo(20 / 125, 2);
-
-    // Allowing for the time the sound takes to reach the speakers.
-    rings = [];
-    audio.outputLatency = 0.5;
-    media.currentTime = 20.4;
-    player.listen();
-    expect(rings).toEqual([]);
-  });
-
-  it("starts the recording again from the top after a restart", () => {
-    const player = start();
     player.previous();
+    expect(player.tunes[player.current()]?.name).toBe("Zarathustra");
     player.play();
-    const media = FakeMedia.all[0];
-    if (!media) throw new Error("no recording");
-    media.currentTime = 30;
-    player.listen();
-    player.previous();
-    vi.advanceTimersByTime(300);
-    expect(media.currentTime).toBe(0);
+    // To the first chord, 16 beats of 0.45 s in: four notes, four cables.
+    vi.advanceTimersByTime(80 + 16 * 450 - 1);
     rings = [];
-    media.currentTime = 0.5;
-    player.listen();
-    expect(rings.length).toBe(
-      MY_MUSIC_BEATS.filter(([at]) => at <= 0.5).length,
+    notes = [];
+    vi.advanceTimersByTime(2);
+    const chord = [64, 67, 72, 76];
+    expect([...notes].sort((a, b) => a - b)).toEqual(
+      expect.arrayContaining(chord),
     );
+    expect(new Set(rings.map(([, i]) => i)).size).toBe(rings.length);
   });
 
   it("does nothing without a scene to play on", () => {

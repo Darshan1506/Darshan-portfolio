@@ -1,5 +1,4 @@
 import { type RefObject, useEffect, useRef } from "react";
-import { site } from "@/content/site";
 import { COVERS } from "./Covers";
 import type { SeaLinkScene } from "./engine";
 import { barFor, createPlayer, createTunes } from "./engine/tunes";
@@ -12,7 +11,7 @@ const EASE = "cubic-bezier(.23,1,.32,1)";
 const cls = (name: string) => styles[name] ?? name;
 
 /** The tune showing before any press: the first. */
-const first = createTunes(site.owner.name)[0];
+const first = createTunes()[0];
 
 /**
  * The music player: a small pill at the right end of the line under the
@@ -79,7 +78,6 @@ export function Player({ scene }: { scene: RefObject<SeaLinkScene | null> }) {
       frame = 0;
       if (!player.playing()) return;
       mark();
-      player.listen();
       frame = requestAnimationFrame(spin);
     };
 
@@ -158,7 +156,7 @@ export function Player({ scene }: { scene: RefObject<SeaLinkScene | null> }) {
       });
     };
 
-    const player = createPlayer(site.owner.name, {
+    const player = createPlayer({
       instrument: () => scene.current?.instrument() ?? null,
       onChange: face,
       onNote: jump,

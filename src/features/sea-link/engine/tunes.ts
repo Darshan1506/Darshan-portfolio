@@ -3,17 +3,21 @@
  * short ones; the left hand plays the left side, the melody the right. Notes
  * are [midi, beats]; 0 is a rest.
  *
- * "Slow orbit" was written for this site. The Beethoven pieces are out of
- * copyright, in short arrangements for two hands. "My music" is the owner's
- * own recording, played as it is while the cables ring with its sound.
+ * "Slow orbit" was written for this site. The others are out of copyright,
+ * in short arrangements for two hands: two by Beethoven, and two that films
+ * made famous. The opening of Strauss's "Also sprach Zarathustra" (the
+ * sunrise of 2001: A Space Odyssey) is arranged from its well-known fanfare;
+ * Wagner's "Ride of the Valkyries" (Apocalypse Now) takes its melody note for
+ * note from a public arrangement in B minor (flutetunes.com), joining the
+ * theme's two halves and ending on B.
  *
  * Plain TypeScript, no React. Sound starts only from play, which the visitor
  * presses: nothing here makes an AudioContext of its own.
  */
 import { CABLES_PER_SIDE } from "./bridge";
-import { MY_MUSIC_BEATS } from "./my-music";
 
-type Note = readonly [midi: number, beats: number];
+/** A note, or a chord of notes struck together, and how many beats it lasts. */
+type Note = readonly [midi: number | readonly number[], beats: number];
 
 type Written = {
   name: string;
@@ -26,21 +30,26 @@ type Written = {
   lo: Note[];
 };
 
-type Recorded = {
-  name: string;
-  by: string;
-  /** The recording, from the site's own files. Fetched only when played. */
-  src: string;
-  /** Its beats, [seconds, note], each ringing a cable as it is heard. */
-  beats: readonly (readonly [number, number])[];
+/** One note to play: when (beats), how long, pitch, which hand, and how loud (1 if left out). */
+export type Struck = {
+  b: number;
+  d: number;
+  n: number;
+  left: boolean;
+  v?: number;
 };
 
-/** One note to play: when (beats), how long, pitch, and which hand. */
-export type Struck = { b: number; d: number; n: number; left: boolean };
-
-export type Tune =
-  | (Written & { kind: "notes"; notes: Struck[]; end: number })
-  | (Recorded & { kind: "recording" });
+export type Tune = {
+  name: string;
+  by: string;
+  /** Seconds per beat. */
+  beat: number;
+  /** How long a struck note rings, in seconds. */
+  ring: number;
+  notes: Struck[];
+  /** Where it ends, in beats. */
+  end: number;
+};
 
 /** A bare number is one beat long; a pair says how long. */
 const single = (n: number | readonly number[]): Note =>
@@ -57,10 +66,23 @@ const orbitChords = [
   [50, 58, 62, 65],
 ];
 
-const odeLine = [76, 76, 77, 79, 79, 77, 76, 74, 72, 72, 74, 76];
+/** The fanfare's chords: C major (E on top) and C minor (E flat). */
+const major = [64, 67, 72, 76];
+const minor = [63, 67, 72, 75];
+/** The timpani after each fanfare: C and G, back and forth, ending on C. */
+const timpani: Note[] = [
+  ...[48, 55, 48, 55, 48, 55, 48, 55].map((n): Note => [n, 0.75]),
+  [48, 3],
+];
+/** Each bar of the Valkyries' gallop: root, fifth, root, a dotted beat each. */
+const gallop = (root: number, fifth: number): Note[] => [
+  [root, 3],
+  [fifth, 3],
+  [root, 3],
+];
 const eliseTurn = [76, 75, 76, 75, 76, 71, 74, 72];
 
-/** The written tunes, ported note for note from the approved design. */
+/** The written tunes: the first three ported note for note from the approved design. */
 // biome-ignore format: the notes keep their written shape, phrase by phrase.
 const WRITTEN = {
   orbit: {
@@ -79,22 +101,6 @@ const WRITTEN = {
         [0, 1, 2, 3, 2, 1, 2, 1].map((i): Note => [c[i] as number, 0.5]),
       ),
       [48, 0.25], [55, 0.25], [63, 0.25], [67, 3],
-    ],
-  },
-  ode: {
-    name: "Ode to Joy",
-    by: "Beethoven",
-    beat: 0.42,
-    ring: 1.8,
-    hi: [
-      ...odeLine.map((n): Note => [n, 1]),
-      [76, 1.5], [74, 0.5], [74, 2],
-      ...odeLine.map((n): Note => [n, 1]),
-      [74, 1.5], [72, 0.5], [72, 3],
-    ],
-    lo: [
-      [48, 2], [55, 2], [55, 2], [50, 2], [48, 2], [55, 2], [48, 2], [55, 2],
-      [48, 2], [55, 2], [55, 2], [50, 2], [48, 2], [55, 2], [55, 2], [48, 2],
     ],
   },
   fifth: {
@@ -133,10 +139,68 @@ const WRITTEN = {
       [0, 3], [52, 1], [56, 1], [59, 1], [0, 3], [45, 1], [52, 1], [57, 3],
     ],
   },
+  sunrise: {
+    name: "Zarathustra",
+    by: "Strauss",
+    beat: 0.45,
+    ring: 3.2,
+    hi: [
+      [0, 8],
+      // C, G, C, then the chord: major, at once minor.
+      [60, 2], [67, 2], [72, 4], [major, 1], [minor, 3],
+      [0, 9],
+      // Again, the other way round: minor, then major.
+      [60, 2], [67, 2], [72, 4], [minor, 1], [major, 3],
+      [0, 9],
+      // The third time it climbs, E to C, and breaks into C major.
+      [60, 2], [67, 2], [72, 4], [major, 1], [[65, 69, 72, 77], 3],
+      [[64, 67, 72, 79], 1], [[65, 69, 72, 81], 1], [[67, 71, 74, 83], 2],
+      [[64, 67, 72, 84], 8],
+    ],
+    lo: [
+      // The low C underneath, from the start.
+      [48, 4], [48, 4],
+      [48, 4], [48, 4], [48, 4],
+      ...timpani,
+      [48, 4], [48, 4], [48, 4],
+      ...timpani,
+      [48, 4], [48, 4], [48, 1], [53, 3],
+      [55, 2], [55, 2], [[48, 55], 8],
+    ],
+  },
+  valkyries: {
+    name: "Valkyries",
+    by: "Wagner",
+    beat: 0.2,
+    ring: 1.8,
+    hi: [
+      [66, 1],
+      [71, 1.5], [66, 0.5], [71, 1], [74, 3], [71, 3],
+      [74, 1.5], [71, 0.5], [74, 1], [78, 3], [74, 3],
+      [78, 1.5], [74, 0.5], [78, 1], [81, 3], [69, 3],
+      [74, 1.5], [69, 0.5], [74, 1], [78, 14],
+      [69, 1],
+      [74, 1.5], [69, 0.5], [74, 1], [78, 3], [74, 3],
+      [78, 1.5], [74, 0.5], [78, 1], [81, 3], [78, 3],
+      [81, 1.5], [78, 0.5], [81, 1], [85, 3], [73, 3],
+      [78, 1.5], [73, 0.5], [78, 1], [82, 6],
+      [83, 9],
+    ],
+    lo: [
+      [0, 1],
+      ...gallop(47, 54), ...gallop(47, 54), ...gallop(50, 57),
+      ...gallop(50, 57), ...gallop(50, 57), ...gallop(50, 57),
+      ...gallop(50, 57), ...gallop(54, 61), ...gallop(54, 61),
+      ...gallop(47, 54),
+    ],
+  },
 } satisfies Record<string, Written>;
 
 /** Every tune becomes one list of notes: when, how long, pitch, which hand. */
-export function notesOf(tune: Written): { notes: Struck[]; end: number } {
+export function notesOf(tune: Pick<Written, "hi" | "lo">): {
+  notes: Struck[];
+  end: number;
+} {
   const notes: Struck[] = [];
   let end = 0;
   for (const [part, left] of [
@@ -145,7 +209,9 @@ export function notesOf(tune: Written): { notes: Struck[]; end: number } {
   ] as const) {
     let b = 0;
     for (const [n, d] of part) {
-      if (n) notes.push({ b, d, n, left });
+      for (const one of typeof n === "number" ? [n] : n) {
+        if (one) notes.push({ b, d, n: one, left });
+      }
       b += d;
     }
     end = Math.max(end, b);
@@ -153,26 +219,22 @@ export function notesOf(tune: Written): { notes: Struck[]; end: number } {
   return { notes, end };
 }
 
-const written = (tune: Written): Tune => ({
-  ...tune,
-  kind: "notes",
-  ...notesOf(tune),
+const written = ({ name, by, beat, ring, ...parts }: Written): Tune => ({
+  name,
+  by,
+  beat,
+  ring,
+  ...notesOf(parts),
 });
 
 /** The tunes, in the order the player steps through them. */
-export function createTunes(owner: string): Tune[] {
+export function createTunes(): Tune[] {
   return [
     written(WRITTEN.orbit),
-    written(WRITTEN.ode),
     written(WRITTEN.fifth),
     written(WRITTEN.elise),
-    {
-      kind: "recording",
-      name: "My music",
-      by: owner,
-      src: "/music/my-music.m4a",
-      beats: MY_MUSIC_BEATS,
-    },
+    written(WRITTEN.sunrise),
+    written(WRITTEN.valkyries),
   ];
 }
 
@@ -221,21 +283,6 @@ export type PlayerHooks = {
   onNote(n: number): void;
 };
 
-/** The first beat at or after t seconds. */
-export function beatAfter(
-  beats: readonly (readonly [number, number])[],
-  t: number,
-): number {
-  let lo = 0;
-  let hi = beats.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if ((beats[mid]?.[0] ?? 0) < t) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 export type Player = {
   readonly tunes: readonly Tune[];
   /** The tune showing, by index. */
@@ -249,8 +296,6 @@ export type Player = {
   next(): void;
   /** Back to the start if more than 3 seconds in, else the tune before. */
   previous(): void;
-  /** For a recording: ring the cables for the beats heard since last time. Call every frame. */
-  listen(): void;
   /** Stops everything and lets go of the sound. Safe to call twice. */
   destroy(): void;
 };
@@ -262,14 +307,11 @@ const TAIL_MS = 1100;
 /** Previous restarts the tune when it is further in than this, in seconds. */
 const RESTART_AFTER = 3;
 
-/** Beats more than this far behind (seconds) are let go, after a pause in drawing. */
-const STALE = 0.25;
-
-export function createPlayer(owner: string, hooks: PlayerHooks): Player {
-  const tunes = createTunes(owner);
+export function createPlayer(hooks: PlayerHooks): Player {
+  const tunes = createTunes();
   const last = tunes.length - 1;
   let cur = 0;
-  /** Beats in (notes), or seconds in (recording), when last paused. */
+  /** Beats in, when last paused. */
   let pos = 0;
   /** When play last started, by performance.now(), plus the lead. */
   let since = 0;
@@ -279,12 +321,6 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
   let master: GainNode | null = null;
   let instrument: Instrument | null = null;
   let destroyed = false;
-
-  // The recording: one element, its route into the scene's sound, and the
-  // next of its beats to ring.
-  let media: HTMLAudioElement | null = null;
-  let beat = 0;
-  let heardBefore = 0;
 
   const tune = () => tunes[cur] as Tune;
   const clear = () => {
@@ -305,16 +341,13 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
       ctx = audio;
       master = audio.createGain();
       master.connect(audio.destination);
-      media?.pause();
-      media = null;
     }
     return ctx;
   };
 
-  /** Where the tune is now: beats for notes, seconds for a recording. */
+  /** Where the tune is now, in beats. */
   const place = () => {
     const t = tune();
-    if (t.kind === "recording") return media ? media.currentTime : pos;
     if (!on) return pos;
     return Math.min(t.end, pos + (performance.now() - since) / 1000 / t.beat);
   };
@@ -325,7 +358,7 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
     hooks.onNote(q.n);
     const f = frequencyOf(q.n);
     const t = ctx.currentTime;
-    const v = q.left ? 0.07 : 0.12;
+    const v = (q.left ? 0.07 : 0.12) * (q.v ?? 1);
     for (const [m, k, d] of [
       [1, 1, ring],
       [2.003, 0.35, ring * 0.6],
@@ -344,48 +377,21 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
     }
   };
 
-  /** The recording's element, made the first time it is played. */
-  const recording = (src: string): HTMLAudioElement | null => {
-    if (media) return media;
-    if (!ctx || !master) return null;
-    const el = new Audio();
-    el.preload = "auto";
-    el.src = src;
-    ctx.createMediaElementSource(el).connect(master);
-    el.addEventListener("ended", () => {
-      if (media === el && on) ended();
-    });
-    media = el;
-    return el;
-  };
-
   const fadeOut = () => {
     if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
   };
 
   /** Stops, keeping the place unless asked to go back to the start. */
   const hush = (back = false) => {
-    const t = tune();
     pos = back ? 0 : place();
     on = false;
     clear();
     fadeOut();
-    if (t.kind === "recording" && media) {
-      const el = media;
-      // Back to the top now, so playing again starts there...
-      if (back) el.currentTime = 0;
-      // ...but let the fade finish before the element stops.
-      later(250, () => el.pause());
-    }
     hooks.onChange(0);
   };
 
   const step = (d: 1 | -1) => {
     hush(true);
-    if (media) {
-      media.pause();
-      media.currentTime = 0;
-    }
     cur = (cur + d + tunes.length) % tunes.length;
     pos = 0;
     hooks.onChange(d);
@@ -408,23 +414,6 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
     master.gain.setTargetAtTime(1, audio.currentTime, 0.01);
     const t = tune();
     on = true;
-    if (t.kind === "recording") {
-      const el = recording(t.src);
-      if (!el) return;
-      if (el.ended) el.currentTime = 0;
-      // Ring from where it starts.
-      beat = beatAfter(t.beats, el.currentTime);
-      heardBefore = Number.NEGATIVE_INFINITY;
-      el.play().catch(() => {
-        // The browser wouldn't start it (no gesture to start from).
-        if (media === el && on) {
-          on = false;
-          hooks.onChange(0);
-        }
-      });
-      hooks.onChange(0);
-      return;
-    }
     if (pos >= t.end - 0.01) pos = 0;
     since = performance.now() + LEAD_MS;
     for (const q of t.notes) {
@@ -450,12 +439,7 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
     current: () => cur,
     playing: () => on,
     progress() {
-      const t = tune();
-      if (t.kind === "recording") {
-        const d = media?.duration;
-        return d && Number.isFinite(d) ? Math.min(1, place() / d) : 0;
-      }
-      return place() / t.end;
+      return place() / tune().end;
     },
     play() {
       if (!on) safely(perform);
@@ -474,41 +458,15 @@ export function createPlayer(owner: string, hooks: PlayerHooks): Player {
     },
     previous() {
       const was = on;
-      const t = tune();
-      const seconds = t.kind === "recording" ? place() : place() * t.beat;
-      if (seconds > RESTART_AFTER) hush(true);
+      if (place() * tune().beat > RESTART_AFTER) hush(true);
       else step(-1);
       if (was) safely(perform);
-    },
-    listen() {
-      const t = tune();
-      if (!on || !media || !ctx || !instrument || t.kind !== "recording") {
-        return;
-      }
-      // What is heard now: the element's place, less the time its sound
-      // takes to reach the speakers.
-      const heard = media.currentTime - (ctx.outputLatency || 0);
-      if (heard < heardBefore - 0.05) {
-        // It jumped back: carry on from here.
-        beat = beatAfter(t.beats, heard);
-      }
-      heardBefore = heard;
-      for (; beat < t.beats.length; beat++) {
-        const [at, n] = t.beats[beat] as readonly [number, number];
-        if (at > heard) break;
-        if (heard - at > STALE) continue;
-        instrument.ring(n < 65 ? -1 : 1, cableFor(n));
-        hooks.onNote(n);
-      }
     },
     destroy() {
       if (destroyed) return;
       destroyed = true;
       on = false;
       clear();
-      media?.pause();
-      media?.removeAttribute("src");
-      media = null;
       master?.disconnect();
       master = null;
       ctx = null;

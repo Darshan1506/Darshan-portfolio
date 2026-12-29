@@ -1,7 +1,7 @@
 /**
  * A little cover for each tune, 42 x 42, in the player's order. The first
- * four are ported from the approved design; "My music" is the bridge itself,
- * its pylons and cables against a low sun.
+ * three are ported from the approved design; Zarathustra is the sun rising
+ * over a planet's rim, the Valkyries a wing against a storm.
  */
 const Orbit = () => (
   <>
@@ -23,19 +23,6 @@ const Orbit = () => (
       <circle cx="31" cy="34" r=".8" />
       <circle cx="12" cy="35" r=".6" />
       <circle cx="26" cy="6" r=".6" />
-    </g>
-  </>
-);
-
-const Ode = () => (
-  <>
-    <rect width="42" height="42" fill="#ffc83d" />
-    <g fill="none" stroke="#e8562a" strokeWidth="2.6">
-      <path d="M5 42a16 16 0 0 1 32 0M11 42a10 10 0 0 1 20 0" />
-    </g>
-    <circle cx="21" cy="42" r="4.5" fill="#e8562a" />
-    <g stroke="#e8562a" strokeWidth="2" strokeLinecap="round">
-      <path d="M21 19V13M10 23 6.5 18M32 23 35.5 18" />
     </g>
   </>
 );
@@ -66,25 +53,41 @@ const Elise = () => (
   </>
 );
 
-const Mine = () => (
+const Sunrise = () => (
   <>
-    <rect width="42" height="42" fill="#f6e3cf" />
-    <circle cx="31" cy="15" r="4.5" fill="#ee5a2f" />
-    <g
+    <rect width="42" height="42" fill="#0b0d16" />
+    <circle cx="21" cy="29" r="8" fill="#ffd27a" opacity=".22" />
+    <path d="M7 29H35" stroke="#fff3cf" strokeWidth=".8" opacity=".8" />
+    <circle cx="21" cy="29" r="3.6" fill="#fff6dc" />
+    <circle cx="21" cy="62" r="30" fill="#1d2b4a" />
+    <path
+      d="M-9 62a30 30 0 0 1 60 0"
       fill="none"
-      stroke="#2e1a14"
-      strokeLinecap="round"
+      stroke="#8fb0ff"
+      strokeWidth="1"
+      opacity=".7"
+    />
+  </>
+);
+
+const Valkyries = () => (
+  <>
+    <rect width="42" height="42" fill="#5b1626" />
+    <path
+      d="M27 6 21 20h6l-6 14"
+      fill="none"
+      stroke="#ffb35c"
+      strokeWidth="1.6"
       strokeLinejoin="round"
-    >
-      <path d="M3 31H39" strokeWidth="2" />
-      <path d="M17.5 8V31M21.5 8V31" strokeWidth="1.8" />
-      <path
-        d="M17.5 11 5 31M17.5 15 9 31M17.5 19 13 31M21.5 11 37 31M21.5 15 33 31M21.5 19 28 31"
-        strokeWidth="1"
-      />
+      opacity=".55"
+    />
+    <g fill="none" stroke="#fbe3cf" strokeWidth="2.4" strokeLinecap="round">
+      <path d="M8 31C10 21 17 15 27 13" />
+      <path d="M10 33C13 25 19 21 28 19.5" />
+      <path d="M12 35C16 29 21 26 29 26" />
     </g>
   </>
 );
 
 /** The covers, one per tune in the player's order. */
-export const COVERS = [Orbit, Ode, Fifth, Elise, Mine];
+export const COVERS = [Orbit, Fifth, Elise, Sunrise, Valkyries];
