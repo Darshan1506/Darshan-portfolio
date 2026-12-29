@@ -529,3 +529,128 @@ describe("interaction", () => {
     expect(env.audio).toHaveLength(0);
   });
 });
+
+describe("the opening", () => {
+  /** A point on the water, in CSS px (the horizon is 70% down). */
+  const water = { x: 600, y: 270 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("plays three taps with the boat following, then asks for the hint, once", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    expect(states).toEqual(["waiting"]);
+    vi.advanceTimersByTime(2001);
+    expect(states).toEqual(["waiting", "1"]);
+    // The tap's ripples set the scene moving.
+    expect(env.frames.size).toBe(1);
+    vi.advanceTimersByTime(60_000);
+    expect(states).toEqual(["waiting", "1", "2", "3", "hint"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the first touch ends it for good: no more taps, no hint", () => {
+    const states: string[] = [];
+    const onFirstUse = vi.fn();
+    mount(env.canvas(), {
+      ...options,
+      onFirstUse,
+      onOpening: (s) => states.push(s),
+    });
+    vi.advanceTimersByTime(3000);
+    env.fire("pointerdown", { clientX: water.x, clientY: water.y });
+    expect(states).toEqual(["waiting", "1", "ended"]);
+    expect(onFirstUse).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    expect(states.at(-1)).toBe("ended");
+  });
+
+  it("an arrow key ends it too", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    env.fire("keydown", { key: "ArrowLeft" });
+    expect(states).toEqual(["waiting", "ended"]);
+    vi.advanceTimersByTime(60_000);
+    expect(states).toEqual(["waiting", "ended"]);
+  });
+
+  it("touching after it ends changes nothing", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    vi.advanceTimersByTime(60_000);
+    env.fire("pointerdown", { clientX: water.x, clientY: water.y });
+    expect(states.at(-1)).toBe("hint");
+  });
+
+  it("waits while off screen, then plays", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    env.intersection(false);
+    vi.advanceTimersByTime(10_000);
+    expect(states).toEqual(["waiting"]);
+    env.intersection(true);
+    vi.advanceTimersByTime(701);
+    expect(states).toEqual(["waiting", "1"]);
+  });
+
+  it("waits while the tab is hidden", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    env.document.visibilityState = "hidden";
+    for (const fn of env.documentListeners) fn();
+    vi.advanceTimersByTime(10_000);
+    expect(states).toEqual(["waiting"]);
+  });
+
+  it("none with reduced motion: the hint shows straight away", () => {
+    const states: string[] = [];
+    mount(env.canvas(), {
+      ...options,
+      reducedMotion: true,
+      onOpening: (s) => states.push(s),
+    });
+    expect(states).toEqual(["off"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops if reduced motion is switched on while it plays", () => {
+    const states: string[] = [];
+    mount(env.canvas(), { ...options, onOpening: (s) => states.push(s) });
+    vi.advanceTimersByTime(2500);
+    // A copy: the pixel-ratio watcher re-registers itself when called.
+    for (const fn of [...env.motionListeners]) fn({ matches: true });
+    expect(states).toEqual(["waiting", "1", "off"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("destroy clears its timers, also under Strict Mode's mount, destroy, mount", () => {
+    const states: string[] = [];
+    const first = mount(env.canvas(), {
+      ...options,
+      onOpening: (s) => states.push(`a ${s}`),
+    });
+    first.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    const second = mount(env.canvas(), {
+      ...options,
+      onOpening: (s) => states.push(`b ${s}`),
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(states).toEqual([
+      "a waiting",
+      "b waiting",
+      "b 1",
+      "b 2",
+      "b 3",
+      "b hint",
+    ]);
+    second.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

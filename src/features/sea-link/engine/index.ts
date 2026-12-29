@@ -21,6 +21,7 @@ import {
 } from "./boat";
 import { addPluck, agePlucks, type CableId, cableAt, playNote } from "./cables";
 import { paintFrame } from "./frame";
+import { type Opening, startOpening, tapPoint, tapStrength } from "./intro";
 import { paintStatic } from "./layers";
 import { lookAt } from "./palette";
 import { createView, type View } from "./projection";
@@ -47,7 +48,23 @@ export type MountOptions = {
   maxPixelRatio?: number;
   /** Called once, the first time the visitor sails or plucks. */
   onFirstUse?: () => void;
+  /**
+   * The opening's progress: "waiting" to start, "1" to "3" as each tap
+   * lands, "hint" when it ends untouched (show the hint now), "ended" when
+   * the visitor's first touch cut it short, or "off" when there is none
+   * (reduced motion, or a fixed clock): show the hint straight away.
+   */
+  onOpening?: (state: OpeningState) => void;
 };
+
+export type OpeningState =
+  | "waiting"
+  | "1"
+  | "2"
+  | "3"
+  | "hint"
+  | "ended"
+  | "off";
 
 export type SeaLinkScene = {
   setHour(hour: number): void;
@@ -232,9 +249,26 @@ export function mount(
     }
   };
 
+  // ---- The opening (started at the end of mount) ----
+
+  let opening: Opening | null = null;
+  let openingState: OpeningState | null = null;
+  const setOpening = (state: OpeningState) => {
+    openingState = state;
+    options.onOpening?.(state);
+  };
+  /** Ends the opening for good, if it is still playing. */
+  const endOpening = (state: "ended" | "off") => {
+    if (!opening) return;
+    opening.cancel();
+    opening = null;
+    if (openingState !== "hint") setOpening(state);
+  };
+
   // ---- Input ----
 
   const firstUse = () => {
+    endOpening("ended");
     const callback = scene.onFirstUse;
     scene.onFirstUse = null;
     callback?.();
@@ -462,12 +496,54 @@ export function mount(
 
   const onMotion = (event: MediaQueryListEvent) => {
     scene.loop.reducedMotion = event.matches;
+    // Motion unwelcome now: no more opening, and the hint shows at once.
+    if (event.matches) endOpening("off");
     updateLoop();
   };
   motionQuery?.addEventListener("change", onMotion);
 
   render();
   updateLoop();
+
+  // ---- The opening: three taps on the water, then the hint ----
+
+  if (scene.loop.reducedMotion || scene.fixedTime) {
+    setOpening("off");
+  } else {
+    setOpening("waiting");
+    opening = startOpening({
+      ready: () =>
+        !scene.destroyed &&
+        scene.view !== null &&
+        scene.loop.onScreen &&
+        scene.loop.pageVisible,
+      tap(n) {
+        const view = scene.view;
+        if (!view) return null;
+        const [x, y] = tapPoint(view, n);
+        const w = distanceAt(view, y);
+        scene.rings = addRing(
+          scene.rings,
+          ((x - view.CX) * w) / view.F,
+          w,
+          tapStrength(view, y),
+        );
+        setOpening(String(n + 1) as OpeningState);
+        updateLoop();
+        return [x, y];
+      },
+      sail([x, y]) {
+        const view = scene.view;
+        if (!view) return;
+        goTo(view, x, y);
+        updateLoop();
+      },
+      showHint() {
+        opening = null;
+        setOpening("hint");
+      },
+    });
+  }
 
   return {
     setHour(hour) {
@@ -505,6 +581,8 @@ export function mount(
     destroy() {
       if (scene.destroyed) return;
       scene.destroyed = true;
+      opening?.cancel();
+      opening = null;
       updateLoop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();

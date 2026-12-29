@@ -52,6 +52,13 @@ export function SeaLink() {
         hour: mumbaiHour(),
         track: sliderRef.current,
         onFirstUse: () => hintRef.current?.classList.add(styles.used ?? ""),
+        // The hint waits for the opening (or shows at once without one).
+        onOpening: (state) => {
+          root.dataset.opening = state;
+          if (state === "hint" || state === "off") {
+            hintRef.current?.classList.remove(styles.used ?? "");
+          }
+        },
       });
     } catch {
       root.setAttribute("data-failed", "");
@@ -119,7 +126,8 @@ export function SeaLink() {
             Mumbai
           </span>
         </span>
-        <span ref={hintRef} className={styles.hint}>
+        {/* Hidden until the opening ends untouched (see onOpening). */}
+        <span ref={hintRef} className={`${styles.hint} ${styles.used}`}>
           Tap the water to sail, touch the cables to play
         </span>
         <button
