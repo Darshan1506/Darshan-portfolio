@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Makes the site's copy of "My music" from the owner's full recording: its
  * first half, ending with a smooth fade just before the second section comes

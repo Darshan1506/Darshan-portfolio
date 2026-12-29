@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Finds the beats in "My music" and writes them as notes on the cables, so
  * the bridge plays along with the recording exactly in time, like the
@@ -13,12 +12,14 @@
  * `ffmpeg -i public/music/my-music.m4a -ac 1 -ar 22050 /tmp/my-music.wav`
  * gives the same file.)
  *
- * How: the sound is split into six bands, low to high. A beat is a sudden
- * rise in one band (a kick in the lowest, a snare in the middle, a hi-hat at
- * the top), found as a peak in that band's spectral flux that stands out
- * from the last third of a second. Low bands ring the long cables on the
- * left, high bands the short ones on the right; within a band, a brighter hit
- * rings a slightly shorter cable.
+ * How: the sound is split into six bands, low to high, and each frame gets
+ * an onset strength: how suddenly sound starts in it. The tempo is the beat
+ * length at which those onsets repeat most. A beat tracker then follows that
+ * pulse through the song, landing on the hits as it goes, so the cables ring
+ * on the beat you'd tap your foot to, steady even where the music is busy.
+ * Each beat rings the cable for the band hit hardest on it (a kick a long
+ * cable, a hi-hat a short one); strong beats ring a second cable, and strong
+ * off-beats ring too. Nothing rings while the music fades out.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -26,15 +27,15 @@ const SIZE = 1024;
 const HOP = 256;
 /** Band edges in hertz, low to high. */
 const EDGES = [40, 130, 320, 800, 2000, 4500, 10000];
-/** The track's tempo: one beat every 60 / 95 s. */
-const BEAT = 60 / 95;
-/** Within a band, hits at least this far apart: half a beat low, a quarter high... */
-const GAP = [0.5, 0.5, 0.5, 0.25, 0.25, 0.25].map((k) => k * BEAT * 0.9);
-/** ...and at most this many a second, the strongest first: about five in all. */
-const RATE = [1, 0.6, 0.8, 0.9, 0.9, 0.7];
-/** A hit stands at least this far above the last third of a second. */
-const LIFT = 0.08;
-/** Below this share of the last six seconds' loudest, the music is fading: no hits. */
+/** How firmly the beats keep time: higher holds the tempo steadier. */
+const TIGHT = 100;
+/** Beats in the strongest quarter ring two cables... */
+const ACCENT = 0.75;
+/** ...and off-beats ring only when as strong as the beats' top 30%. */
+const OFFBEAT = 0.7;
+/** A beat this faint (in standard deviations of the onsets) rings nothing. */
+const QUIET = 0.15;
+/** Never again this share of the last six seconds' loudest: the music is fading out, no hits. */
 const FADING = 0.35;
 /** The notes the cables span: A2 (longest) to F6 (shortest). */
 const LOW_NOTE = 45;
@@ -169,9 +170,9 @@ const seconds = (f) => (f * HOP + (SIZE * 3) / 4) / rate;
 const span = (s) => Math.max(1, Math.round((s * rate) / HOP));
 
 /**
- * True while the music is fading away: quieter than FADING of the loudest it
- * was in the six seconds before. A quiet passage that stays quiet, like the
- * opening, still plays.
+ * True once the music is fading out for good: from here to the end it never
+ * again reaches FADING of the loudest it was in the six seconds before. A
+ * quiet passage that the music comes back from, like the opening, plays on.
  */
 const smooth = span(0.25);
 const level = loud.map((_, f) => {
@@ -179,82 +180,163 @@ const level = loud.map((_, f) => {
   for (let k = Math.max(0, f - smooth); k <= f; k++) sum += loud[k];
   return sum / (Math.min(f, smooth) + 1);
 });
+const ahead = new Float32Array(frames);
+for (let f = frames - 1; f >= 0; f--) {
+  ahead[f] = Math.max(level[f], f + 1 < frames ? ahead[f + 1] : 0);
+}
 const fading = (f) => {
   let most = 0;
-  for (let k = Math.max(0, f - span(6)); k <= f; k++)
+  for (let k = Math.max(0, f - span(6)); k <= f; k++) {
     most = Math.max(most, level[k]);
-  return level[f] < most * FADING;
+  }
+  return ahead[f] < most * FADING;
 };
 
-/** Candidate hits per band: [frame, how far it stands out]. */
-const candidates = [];
-for (let b = 0; b < bands; b++) {
-  const x = flux[b];
-  // Normalise by a high percentile, so loud passages don't drown quiet ones.
+const duration = samples.length / rate;
+
+/** Each band's flux on a common scale (by a high percentile, so loud passages don't drown quiet ones). */
+const scaled = flux.map((x) => {
   const sorted = Float32Array.from(x).sort();
   const top = sorted[Math.floor(sorted.length * 0.995)] || 1;
-  const v = x.map((y) => Math.min(1.5, y / top));
-  const near = span(0.035);
-  const past = span(0.33);
-  const found = [];
-  for (let f = past; f < frames - near; f++) {
-    let peak = true;
-    for (let k = f - near; k <= f + near && peak; k++) {
-      if (k !== f && v[k] > v[f]) peak = false;
-    }
-    if (!peak) continue;
-    let mean = 0;
-    for (let k = f - past; k < f; k++) mean += v[k];
-    mean /= past;
-    if (v[f] - mean > LIFT && !fading(f)) found.push([f, v[f] - mean]);
+  return x.map((y) => Math.min(1.5, y / top));
+});
+
+/** How much starts in each frame, all bands together, above the last third of a second. */
+const onset = new Float32Array(frames);
+{
+  const sum = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    for (let b = 0; b < bands; b++) sum[f] += scaled[b][f];
   }
-  candidates.push(found);
+  const past = span(0.33);
+  let run = 0;
+  for (let f = 0; f < frames; f++) {
+    run += sum[f] - (f >= past ? sum[f - past] : 0);
+    onset[f] = Math.max(0, sum[f] - run / Math.min(f + 1, past));
+  }
+  let sq = 0;
+  for (const o of onset) sq += o * o;
+  const sd = Math.sqrt(sq / frames) || 1;
+  for (let f = 0; f < frames; f++) onset[f] /= sd;
 }
 
-const duration = samples.length / rate;
-/** The strongest hits in each band, never closer than its gap. */
-const picked = candidates.map((found, b) => {
-  const quota = Math.round(duration * RATE[b]);
-  const gap = GAP[b];
-  const keep = [];
-  for (const [f, s] of [...found].sort((p, q) => q[1] - p[1])) {
-    if (keep.length >= quota) break;
-    const t = seconds(f);
-    if (keep.some(([g]) => Math.abs(seconds(g) - t) < gap)) continue;
-    keep.push([f, s]);
+/**
+ * The tempo: the beat length (in frames) at which the onsets repeat most,
+ * between 70 and 180 beats a minute, leaning towards the 90 to 130 people
+ * tap their feet to.
+ */
+let period = 0;
+{
+  let best = -Infinity;
+  for (let bpm = 70; bpm <= 180; bpm += 0.1) {
+    const lag = (60 / bpm) * (rate / HOP);
+    const l0 = Math.floor(lag);
+    const k = lag - l0;
+    let ac = 0;
+    for (let f = 0; f + l0 + 1 < frames; f++) {
+      ac += onset[f] * ((1 - k) * onset[f + l0] + k * onset[f + l0 + 1]);
+    }
+    const lean = Math.exp(-0.5 * (Math.log2(bpm / 110) / 0.9) ** 2);
+    if (ac * lean > best) {
+      best = ac * lean;
+      period = lag;
+    }
   }
-  return keep;
-});
+}
+const tempo = (60 * rate) / HOP / period;
+
+/**
+ * The beats: a path through the onsets one beat apart, give or take, that
+ * lands on as many of them as it can (dynamic programming, after Ellis,
+ * "Beat tracking by dynamic programming", 2007).
+ */
+const score = new Float32Array(frames);
+const back = new Int32Array(frames).fill(-1);
+for (let f = 0; f < frames; f++) {
+  let best = 0;
+  for (
+    let g = f - Math.round(2 * period);
+    g <= f - Math.round(period / 2);
+    g++
+  ) {
+    if (g < 0) continue;
+    const s = score[g] - TIGHT * Math.log((f - g) / period) ** 2;
+    if (s > best || back[f] < 0) {
+      best = s;
+      back[f] = g;
+    }
+  }
+  score[f] = onset[f] + Math.max(0, best);
+}
+/** The path ends on the best-scoring frame in the last beat before the fade. */
+let last = frames - 1;
+while (last > 0 && fading(last)) last--;
+let end = last;
+for (let f = last; f > last - period && f > 0; f--) {
+  if (score[f] > score[end]) end = f;
+}
+const grid = [];
+for (let f = end; f >= 0; f = back[f]) {
+  grid.unshift(f);
+  if (back[f] < 0 || back[f] >= f) break;
+}
+
+/** The onset peak within 23 ms of a frame: where the hit itself is. */
+const peakNear = (f) => {
+  let at = f;
+  for (let k = f - 2; k <= f + 2; k++) {
+    if (k >= 0 && k < frames && onset[k] > onset[at]) at = k;
+  }
+  return at;
+};
+
+/** The bands hit hardest at a frame, strongest first. */
+const loudestBands = (f) =>
+  [...Array(bands).keys()].sort((a, b) => scaled[b][f] - scaled[a][f]);
+
+/** A band's note: its share of the cables, low to high; brighter hits sit higher. */
+const noteOf = (b, f) => {
+  const width = (HIGH_NOTE - LOW_NOTE) / bands;
+  return Math.round(LOW_NOTE + width * (b + 0.15 + 0.7 * tilt[b][f]));
+};
+
+const onBeat = grid.map(peakNear).filter((f) => !fading(f));
+const strengths = onBeat.map((f) => onset[f]).sort((a, b) => a - b);
+const quantile = (q) => strengths[Math.floor(q * (strengths.length - 1))] ?? 0;
+/** A beat this strong also rings its second band: two cables at once. */
+const accent = quantile(ACCENT);
+/** Something this strong halfway between two beats rings too. */
+const offbeat = quantile(OFFBEAT);
 
 /** @type {[number, number][]} [time, note] */
-let beats = [];
-picked.forEach((keep, b) => {
-  const width = (HIGH_NOTE - LOW_NOTE) / bands;
-  for (const [f] of keep) {
-    // This band's share of the cables, low to high; brighter hits sit higher.
-    const n = Math.round(LOW_NOTE + width * (b + 0.15 + 0.7 * tilt[b][f]));
-    beats.push([seconds(f), n]);
+const beats = [];
+const ring = (f, many) => {
+  const t = Math.round(seconds(f) * 1000) / 1000;
+  const [first, second] = loudestBands(f);
+  if (first === undefined) return;
+  beats.push([t, noteOf(first, f)]);
+  if (
+    many &&
+    second !== undefined &&
+    scaled[second][f] >= 0.6 * scaled[first][f]
+  ) {
+    beats.push([t, noteOf(second, f)]);
   }
-});
-beats.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-// Hits in different bands within 30 ms are one hit: they ring together.
-for (let i = 1; i < beats.length; i++) {
-  const prev = beats[i - 1];
-  const cur = beats[i];
-  if (prev && cur && cur[0] - prev[0] < 0.03) cur[0] = prev[0];
+};
+for (let i = 0; i < onBeat.length; i++) {
+  const f = onBeat[i];
+  // Silence on a beat (the opening, a break) rings nothing.
+  if (onset[f] < QUIET) continue;
+  ring(f, onset[f] >= accent);
+  const next = onBeat[i + 1];
+  if (next === undefined) continue;
+  const half = peakNear(Math.round((f + next) / 2));
+  if (onset[half] >= offbeat && !fading(half)) ring(half, false);
 }
-beats = beats.map(([t, n]) => [Math.round(t * 1000) / 1000, n]);
 
-const perBand = EDGES.slice(0, -1).map(
-  (_, b) =>
-    beats.filter(
-      ([, n]) =>
-        n >= LOW_NOTE + ((HIGH_NOTE - LOW_NOTE) / bands) * b &&
-        n < LOW_NOTE + ((HIGH_NOTE - LOW_NOTE) / bands) * (b + 1),
-    ).length,
-);
+const onGrid = onBeat.filter((f) => onset[f] >= QUIET).length;
 console.error(
-  `${beats.length} beats in ${duration.toFixed(1)} s (${(beats.length / duration).toFixed(1)} a second); per band, low to high: ${perBand.join(", ")}`,
+  `${tempo.toFixed(1)} bpm; ${onGrid} beats rung of ${onBeat.length}, ${beats.length} cables in ${duration.toFixed(1)} s (${(beats.length / duration).toFixed(1)} a second)`,
 );
 
 const out = new URL(
@@ -278,6 +360,9 @@ writeFileSync(
  * the shortest). Found by scripts/my-music-beats.mjs from the recording
  * itself: don't edit by hand, run that again if the recording changes.
  */
+/** Its tempo, in beats a minute. */
+export const MY_MUSIC_TEMPO = ${Math.round(tempo * 10) / 10};
+
 // biome-ignore format: generated, one row of beats per line.
 export const MY_MUSIC_BEATS: readonly (readonly [number, number])[] = [
 ${rows.join("\n")}

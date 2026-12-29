@@ -4,7 +4,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CABLES_PER_SIDE } from "@/features/sea-link/engine/bridge";
-import { MY_MUSIC_BEATS } from "@/features/sea-link/engine/my-music";
+import {
+  MY_MUSIC_BEATS,
+  MY_MUSIC_TEMPO,
+} from "@/features/sea-link/engine/my-music";
 import {
   barFor,
   beatAfter,
@@ -97,15 +100,39 @@ describe("the tunes", () => {
 });
 
 describe("My music's beats", () => {
-  it("run in time order through the recording (67 s, its first half), about five a second", () => {
+  it("run in time order through the recording (67 s, its first half)", () => {
     const times = MY_MUSIC_BEATS.map(([t]) => t);
     for (let i = 1; i < times.length; i++) {
       expect(times[i]).toBeGreaterThanOrEqual(times[i - 1] as number);
     }
     expect(times[0]).toBeGreaterThanOrEqual(0);
     expect(times.at(-1)).toBeLessThan(67);
-    expect(times.length / 67).toBeGreaterThan(3);
-    expect(times.length / 67).toBeLessThan(7);
+  });
+
+  it("keep the song's pulse: rings a beat, half a beat or two beats apart", () => {
+    // About 96 beats a minute: one every 0.63 s.
+    expect(MY_MUSIC_TEMPO).toBeGreaterThan(90);
+    expect(MY_MUSIC_TEMPO).toBeLessThan(100);
+    const beat = 60 / MY_MUSIC_TEMPO;
+    const times = [...new Set(MY_MUSIC_BEATS.map(([t]) => t))];
+    // One ring a beat, more or less, from the start to the fade.
+    expect(times.length / 67).toBeGreaterThan(1.2);
+    expect(times.length / 67).toBeLessThan(2.5);
+    expect(times[0]).toBeLessThan(1);
+    for (let i = 1; i < times.length; i++) {
+      const gap = (times[i] as number) - (times[i - 1] as number);
+      // Each ring snaps to the hit itself, so allow a little either side.
+      const off = Math.min(
+        ...[0.5, 1, 2].map((k) => Math.abs(gap - k * beat) / (k * beat)),
+      );
+      expect(off).toBeLessThan(0.15);
+    }
+  });
+
+  it("fall silent as the music fades out, from about 60 s", () => {
+    const last = MY_MUSIC_BEATS.at(-1)?.[0] ?? 0;
+    expect(last).toBeGreaterThan(60);
+    expect(last).toBeLessThan(65);
   });
 
   it("are found from any point, for a start or a jump back", () => {
