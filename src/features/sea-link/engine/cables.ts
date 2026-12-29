@@ -12,7 +12,7 @@ export type CableId = { s: -1 | 1; i: number };
 
 export type Pluck = CableId & { t: number };
 
-const MAX_PLUCKS = 10;
+const MAX_PLUCKS = 24;
 const PLUCK_LIFE = 1.8;
 /** How close a touch must be to a cable, in CSS pixels. */
 const REACH = 7;
@@ -48,7 +48,7 @@ export function cableAt(view: View, x: number, y: number): CableId | null {
   return best;
 }
 
-/** Plucks with a new one added, keeping at most ten. */
+/** Plucks with a new one added, keeping at most 24. */
 export function addPluck(plucks: Pluck[], cable: CableId): Pluck[] {
   return [...plucks, { ...cable, t: 0 }].slice(-MAX_PLUCKS);
 }
@@ -88,6 +88,31 @@ export function playNote(audio: AudioContext, i: number): void {
     osc.start(t);
     osc.stop(t + d);
   }
+}
+
+/** The same cable, or both none. */
+export function sameCable(a: CableId | null, b: CableId | null): boolean {
+  return a === b || (a !== null && b !== null && a.s === b.s && a.i === b.i);
+}
+
+/** The cable under a mouse that hasn't pressed yet: a quiet glow, no sound. */
+export function paintNear(
+  g: CanvasRenderingContext2D,
+  view: View,
+  look: Look,
+  cable: CableId | null,
+): void {
+  if (!cable) return;
+  const [a, b] = cableEnds(view, cable);
+  g.strokeStyle = css(
+    look.night > 0.5 ? [255, 236, 180] : mix(look.orb, look.shade, 0.3),
+    0.75,
+  );
+  g.lineWidth = 1.3 * view.D;
+  g.beginPath();
+  g.moveTo(...a);
+  g.lineTo(...b);
+  g.stroke();
 }
 
 /** Vibrating cables, bright against the bridge. */

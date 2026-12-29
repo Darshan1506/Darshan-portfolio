@@ -19,6 +19,31 @@ export type Ring = {
 const MAX_RINGS = 24;
 const RING_LIFE = 3;
 
+/** A mouse moving over the water leaves a small ring every 70 CSS px. */
+export const HOVER_SPACING = 70;
+
+/**
+ * Where a mouse passing over the water (device px) leaves its next small
+ * ring: only well below the horizon, and only once it has moved far enough
+ * from the last one.
+ */
+export function hoverRingDue(
+  view: View,
+  x: number,
+  y: number,
+  last: readonly [number, number],
+): boolean {
+  return (
+    y > view.HY + 6 * view.D &&
+    Math.hypot(x - last[0], y - last[1]) > HOVER_SPACING * view.D
+  );
+}
+
+/** A hover ring's strength at distance w: gentler than a tap's. */
+export function hoverStrength(w: number): number {
+  return Math.max(0.12, Math.min(0.5, w / 800));
+}
+
 /** Rings with a new one added, keeping at most 24. */
 export function addRing(rings: Ring[], u: number, w: number, p = 1): Ring[] {
   return [...rings, { u, w, p, t: 0 }].slice(-MAX_RINGS);

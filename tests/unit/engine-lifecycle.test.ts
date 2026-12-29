@@ -343,7 +343,7 @@ describe("interaction", () => {
 
   it("listens for pointer and keys, and stops listening on destroy", () => {
     const scene = mount(env.canvas(), options);
-    expect(env.inputListeners()).toBe(7);
+    expect(env.inputListeners()).toBe(8);
     scene.destroy();
     expect(env.inputListeners()).toBe(0);
   });
@@ -527,6 +527,98 @@ describe("interaction", () => {
     const scene = mount(env.canvas(), calm);
     expect(scene.pluck(5, 5)).toBe(false);
     expect(env.audio).toHaveLength(0);
+  });
+});
+
+describe("hover, with a mouse before any press", () => {
+  const calm = { ...options, reducedMotion: true };
+  const move = (x: number, y: number, extra: object = {}) =>
+    env.fire("pointermove", { clientX: x, clientY: y, buttons: 0, ...extra });
+
+  it("the cable under the mouse glows, redrawn once, with no sound", async () => {
+    const point = await cablePoint();
+    mount(env.canvas(), calm);
+    const before = env.drawn();
+    move(point.x, point.y);
+    expect(env.drawn()).toBe(before + 1);
+    // Along the same cable: nothing to redraw.
+    move(point.x, point.y + 0.5);
+    expect(env.drawn()).toBe(before + 1);
+    // Off it, onto the sky: the glow goes.
+    move(20, 20);
+    expect(env.drawn()).toBe(before + 2);
+    expect(env.audio).toHaveLength(0);
+    // Nothing moves: no animation for a glow.
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("leaving the canvas clears the glow", async () => {
+    const point = await cablePoint();
+    mount(env.canvas(), calm);
+    move(point.x, point.y);
+    const before = env.drawn();
+    env.fire("pointerleave");
+    expect(env.drawn()).toBe(before + 1);
+    env.fire("pointerleave");
+    expect(env.drawn()).toBe(before + 1);
+  });
+
+  it("not with reduced motion: rings only answer a press", () => {
+    mount(env.canvas(), calm);
+    for (let x = 100; x < 700; x += 80) move(x, 260);
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("small rings follow it over the water, every 70 px, then fade and stop", () => {
+    mount(env.canvas(), { ...calm, reducedMotion: false, time: 5 });
+    expect(env.frames.size).toBe(0);
+    move(100, 260);
+    expect(env.frames.size).toBe(1);
+    let ms = 1000;
+    for (; ms < 60_000 && env.frames.size; ms += 16) env.tick(ms);
+    expect(env.frames.size).toBe(0);
+    // Moving less than 70 px adds no ring.
+    move(150, 260);
+    expect(env.frames.size).toBe(0);
+    move(180, 260);
+    expect(env.frames.size).toBe(1);
+  });
+
+  it("never from a touch", async () => {
+    const point = await cablePoint();
+    mount(env.canvas(), { ...calm, reducedMotion: false, time: 5 });
+    const before = env.drawn();
+    move(point.x, point.y, { pointerType: "touch" });
+    move(100, 260, { pointerType: "touch" });
+    expect(env.drawn()).toBe(before);
+    expect(env.frames.size).toBe(0);
+  });
+
+  it("not while the mouse button is held: then it is sailing or strumming", async () => {
+    const point = await cablePoint();
+    mount(env.canvas(), calm);
+    env.fire("pointerdown", { clientX: 20, clientY: 20 });
+    const before = env.drawn();
+    move(point.x, point.y, { buttons: 1 });
+    // A strum, not a glow: the plucked cable sets the scene moving instead.
+    expect(env.drawn()).toBe(before);
+    expect(env.frames.size).toBe(1);
+  });
+
+  it("is not a first use: the opening carries on and the hint still comes", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const states: string[] = [];
+    const onFirstUse = vi.fn();
+    mount(env.canvas(), {
+      ...options,
+      onFirstUse,
+      onOpening: (s) => states.push(s),
+    });
+    for (let x = 100; x < 700; x += 80) move(x, 260);
+    vi.advanceTimersByTime(60_000);
+    expect(onFirstUse).not.toHaveBeenCalled();
+    expect(states.at(-1)).toBe("hint");
+    vi.useRealTimers();
   });
 });
 

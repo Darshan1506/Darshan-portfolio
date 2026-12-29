@@ -19,13 +19,20 @@ import {
   stepBoat,
   stepWake,
 } from "./boat";
-import { addPluck, agePlucks, type CableId, cableAt, playNote } from "./cables";
+import {
+  addPluck,
+  agePlucks,
+  type CableId,
+  cableAt,
+  playNote,
+  sameCable,
+} from "./cables";
 import { paintFrame } from "./frame";
 import { type Opening, startOpening, tapPoint, tapStrength } from "./intro";
 import { paintStatic } from "./layers";
 import { lookAt } from "./palette";
 import { createView, type View } from "./projection";
-import { addRing, ageRings } from "./ripples";
+import { addRing, ageRings, hoverRingDue, hoverStrength } from "./ripples";
 import type { Scene } from "./scene";
 import { distanceAt, isWater } from "./sea";
 import { orbPosition, type Track } from "./sky";
@@ -144,6 +151,7 @@ export function mount(
     heldKeys: new Set(),
     audio: null,
     pointer: { id: null, pending: null, held: null, plucked: new Set() },
+    hover: { cable: null, lastRing: [0, 0] },
     onFirstUse: options.onFirstUse ?? null,
     loop: {
       frame: 0,
@@ -376,6 +384,9 @@ export function mount(
       !isWater(view, y) && !cableAt(view, x, y),
     );
     const { pointer } = scene;
+    if (pointer.id === null && event.pointerType === "mouse") {
+      hover(view, x, y);
+    }
     if (event.pointerId !== pointer.id) return;
     // The button came up where we couldn't hear it (over a context menu, say).
     if (event.pointerType === "mouse" && !(event.buttons & 1)) {
@@ -396,6 +407,42 @@ export function mount(
       strum(view, x, y);
     }
     updateLoop();
+  };
+
+  /** Draws one frame now if the animation isn't running to draw it. */
+  const redraw = (view: View) => {
+    if (!scene.loop.frame) paintFrame(scene, view, scene.time);
+  };
+
+  /**
+   * A mouse moving over the scene before any press: the cable under it glows
+   * and the water ripples gently behind it. Never a sound.
+   */
+  const hover = (view: View, x: number, y: number) => {
+    const { hover } = scene;
+    const cable = isWater(view, y) ? null : cableAt(view, x, y);
+    if (!sameCable(cable, hover.cable)) {
+      hover.cable = cable;
+      redraw(view);
+    }
+    if (scene.loop.reducedMotion || !hoverRingDue(view, x, y, hover.lastRing))
+      return;
+    hover.lastRing = [x, y];
+    const w = distanceAt(view, y);
+    scene.rings = addRing(
+      scene.rings,
+      ((x - view.CX) * w) / view.F,
+      w,
+      hoverStrength(w),
+    );
+    updateLoop();
+  };
+
+  const onPointerLeave = () => {
+    const view = scene.view;
+    if (!view || !scene.hover.cable) return;
+    scene.hover.cable = null;
+    redraw(view);
   };
 
   const release = () => {
@@ -450,6 +497,7 @@ export function mount(
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("keydown", onKeyDown);
   canvas.addEventListener("keyup", onKeyUp);
   canvas.addEventListener("blur", onBlur);
@@ -590,6 +638,7 @@ export function mount(
       motionQuery?.removeEventListener("change", onMotion);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("blur", onBlur);

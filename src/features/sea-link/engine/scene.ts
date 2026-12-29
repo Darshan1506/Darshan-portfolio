@@ -1,5 +1,5 @@
 import type { Boat, WakePoint } from "./boat";
-import type { Pluck } from "./cables";
+import type { CableId, Pluck } from "./cables";
 import type { Look } from "./palette";
 import type { Point, View } from "./projection";
 import type { Ring } from "./ripples";
@@ -57,6 +57,13 @@ export type Scene = {
     held: "water" | "cable" | null;
     /** Cables plucked in this press, so a drag plucks each one once. */
     plucked: Set<string>;
+  };
+  /** A mouse over the scene before it presses: no sound, only light and rings. */
+  hover: {
+    /** The cable under it, which glows. */
+    cable: CableId | null;
+    /** Where it left its last ring (device px). */
+    lastRing: [number, number];
   };
   /** Called once, on the first tap, pluck or arrow key. */
   onFirstUse: (() => void) | null;

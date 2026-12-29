@@ -1,5 +1,5 @@
 import { isBehindBridge, paintBoat } from "./boat";
-import { paintPlucks } from "./cables";
+import { paintNear, paintPlucks } from "./cables";
 import type { View } from "./projection";
 import { paintRipples } from "./ripples";
 import type { Scene } from "./scene";
@@ -20,6 +20,7 @@ export function paintFrame(scene: Scene, view: View, t: number): void {
     paintBoat(g, view, look, boat, scene.wake, t);
     g.drawImage(scene.span, 0, 0);
   }
+  paintNear(g, view, look, scene.hover.cable);
   paintPlucks(g, view, look, scene.plucks);
   paintTraffic(g, view, look, world.cars, t);
   paintRipples(g, view, look, scene.rings);
