@@ -18,13 +18,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project rules
 
-Lasting rules for this repository, taken from `docs/BRIEF-4.md` (which replaces the earlier briefs). The brief is the full specification. `docs/reference-4.html` is the approved design: the owner's content, the Sea Link interaction and his living portrait. Where the brief says `reference.html`, read `reference-4.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
+Lasting rules for this repository, taken from `docs/BRIEF-5.md` (which replaces the earlier briefs). The brief is the full specification. `docs/reference-5.html` is the approved design: the owner's content, the Sea Link interaction, its opening and music player, and his living portrait. Where the brief says `reference.html`, read `reference-5.html`. Do not edit any of them. `docs/` is kept locally and ignored by git.
 
-The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX.
+The owner has since changed the content, and his changes win over the brief and the reference: his real name, role, About text, work history and links; a menu of Work and Contact only; and no Projects section, no interactive pieces (PriceLine, HoldButton, RollingNumber) and no writing pages or MDX. He also added his own recording, "My music", as the player's fifth tune.
 
 ### Design and content
 
-- Match `docs/reference-4.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
+- Match `docs/reference-5.html`: look, spacing, copy, colours and behaviour. Port its logic; do not redesign it, invent content, or paste it in as one component.
 - All content lives in `src/content/site.ts`. It is the owner's final text: use it word for word, and don't rewrite, shorten or add to it. Never invent content.
 - The portrait is final: the owner's own face, drawn from his photo and used with his approval. Do not replace, redraw or regenerate it.
 
@@ -37,7 +37,7 @@ The owner has since changed the content, and his changes win over the brief and 
 
 ### Structure
 
-- Server components by default. The only client components are SeaLink, Portrait and the copy-email button.
+- Server components by default. The only client components are SeaLink (with its Player), Portrait and the copy-email button.
 - `src/features/sea-link/engine/` is plain TypeScript with no React imports.
 
 ### Time and themes
@@ -51,7 +51,7 @@ The owner has since changed the content, and his changes win over the brief and 
 
 ### Sea Link
 
-- Engine public API: `mount(canvas, options)` returns `{ setHour(h), setGoal(x, y), pluck(x, y), setKeys(keys), resize(), destroy() }`. React calls only these, and no React state changes per frame. The engine listens for the canvas's own pointer and arrow-key events; `options.onFirstUse` lets React fade the hint through a ref.
+- Engine public API: `mount(canvas, options)` returns `{ setHour(h), setGoal(x, y), pluck(x, y), setKeys(keys), resize(), destroy() }`, plus `instrument()`, which lends the music player the scene's AudioContext, its cables and "touched". React calls only these, and no React state changes per frame. The engine listens for the canvas's own pointer and arrow-key events; `options.onFirstUse` and `options.onOpening` let React show and fade the hint through a ref.
 - All engine state lives in one scene object. `destroy()` removes every listener, observer and animation frame, and is safe under Strict Mode's double mount.
 - The bridge is in real metres: 128 m towers, 250 m main spans, 264 cables at 6 m spacing, piers every 50 m. The two pylons stand side by side at ONE position along the road.
 - Keep the seeded random numbers, and support a fixed clock for repeatable screenshots.
@@ -67,9 +67,24 @@ The owner has since changed the content, and his changes win over the brief and 
 - Tap, click or drag on the water sails the boat there. The arrow keys steer when the canvas has focus (`tabindex="0"`, role `application`). Port the motion constants as they are.
 - The boat never passes through piers or towers, and beyond the bridge it is drawn behind the piers and legs.
 - Touch ripples flatten with distance. Cables vibrate when plucked by click or drag, with a soft note: long cables low, short ones high.
-- The AudioContext is created only on the first pluck and closed in `destroy()`. Never play sound without a touch.
+- One AudioContext, shared by the cables and the player: created only on the first pluck or press of play, and closed in `destroy()`. Never play sound without a touch.
 - `touch-action: pan-y` on the canvas, so vertical swipes still scroll. The hint line fades after first use.
+- Before any click, with a mouse only: the cable under the pointer glows and small ripples follow it over the water. No sound, and it isn't a first use.
 - Code lives in `engine/boat.ts`, `engine/ripples.ts` and `engine/cables.ts` (positions on the water in `engine/sea.ts`). Movement and collision are pure functions with unit tests.
+
+### Sea Link opening
+
+- 2 s after load, once on screen with the tab visible, three ripples land 2.7 s apart and the boat follows each 0.35 s later; the hint fades in 8.5 s after the start. Once per load, silent. Code in `engine/intro.ts`, timers cleared in `destroy()`.
+- The first tap, drag, arrow key or press of play ends it for good: the hint stays hidden and the boat carries on. With reduced motion there is no opening and the hint shows at once.
+
+### Music player
+
+- A pill at the right of the clock row: folded 68 × 38 (cover and play icon, or four bars while playing), open 240 × 38. Port the reference's CSS, sizes, durations and easings exactly; animate only clip-path, transform, scale, opacity, filter and colour.
+- Tunes, in order: Slow orbit, Ode to Joy, Symphony No. 5 and Für Elise (notes ported exactly), then "My music". Every note rings a real cable: low notes the long ones, the left hand the left side. Don't add other songs or recordings.
+- "My music" is the owner's own recording: on the site, its first half with a smooth fade (`public/music/my-music.m4a`, made by `scripts/my-music-trim.mjs`), fetched only when played. Its beats are found ahead of time by `scripts/my-music-beats.mjs` into `engine/my-music.ts` and ring the cables in time with what is heard; rerun the script if the recording changes.
+- Notes and playback in `engine/tunes.ts` (no React); the pill in `Player.tsx`, all state through refs. Timers, listeners, the animation frame and the sound are cleaned up on unmount, also under Strict Mode.
+- Its buttons keep the design's 28 × 38 (32 for play): the one exception to the 44px rule, at the owner's request. WCAG AA asks for 24px.
+- "Back to now" sits beside the Mumbai time and shows only after the slider has moved.
 
 ### Portrait
 
@@ -88,7 +103,7 @@ The owner has since changed the content, and his changes win over the brief and 
 ### Quality bar
 
 - Lighthouse mobile 95 or more in every category, on a production build.
-- WCAG AA contrast in all four themes, visible focus, 44px touch targets, everything usable by keyboard.
+- WCAG AA contrast in all four themes, visible focus, 44px touch targets (except the music player's buttons, above), everything usable by keyboard.
 - No sideways scroll at 360px. Check 360, 390, 720 and 1200.
 - Metadata, canonical URL, share image, sitemap, robots, Person structured data.
 - Security headers, including a Content-Security-Policy that allows the theme script by hash. No `unsafe-inline` for scripts.
